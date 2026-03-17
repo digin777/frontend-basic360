@@ -32,25 +32,53 @@ function matchesRoute(
 ): MatchedRoute | null {
 
     const { path, exact, children } = pathRoute;
+    const fullPath = (pathStart ? pathStart + '/' : '') + path;
+    const pathRouteArray = pathName.trim().split('/').map(item => item.trim()).filter(Boolean);
+    const pathArray = fullPath.trim().split('/').map(item => item.trim()).filter(Boolean);
+    const middlewareCollection: MiddlewareFunc[] = [];
     if (exact) {
+        let isMatch = false;
+        if (pathRouteArray.length === pathArray.length) {
+            isMatch = pathRouteArray.every((item, index) => {
+                const pathItem = pathArray[index];
+                if (pathItem.startsWith(':')) {
+                    return true;
+                }
+                return pathItem === item;
+            });
+        }
         return {
             path: path,
-            isMatch: pathName === path,
-            Middlewares: []
+            isMatch: isMatch,
+            Middlewares: [...pathRoute.middleware]
         };
+    }else{
+        middlewareCollection.push(...pathRoute.middleware);
     }
     if (children) {
         for (const child of children) {
-            let newPath = pathStart + path + child.path;
-            if (newPath === pathName) {
+            let newPath = fullPath +'/'+ child.path;
+            const newFullPathArray = newPath.trim().split('/').map(item => item.trim()).filter(Boolean);
+            let isMatch = false;
+            if (newFullPathArray.length === pathRouteArray.length) {
+                isMatch = pathRouteArray.every((item, index) => {
+                    const pathRouteItem = newFullPathArray[index];
+                    if (pathRouteItem.startsWith(':')) {
+                        return true;
+                    }
+                    return pathRouteItem === item;
+                });
                 return {
                     path: newPath,
-                    isMatch: true,
+                    isMatch: isMatch,
                     Middlewares: [...pathRoute.middleware, ...child.middleware]
                 };
             }
-            const matchedRoute = matchesRoute(pathName, child, newPath);
-            if (matchedRoute) return matchedRoute;
+            const matchedRoute = matchesRoute(pathName, child, fullPath);
+            if (matchedRoute){    
+                matchedRoute.Middlewares=[...middlewareCollection, ...matchedRoute.Middlewares];
+                return matchedRoute;
+            } 
         }
     }
     return null;
@@ -102,7 +130,7 @@ export function createMiddlewareResolver(config: MiddlewareRouteConfig) {
                 if (!route.methods.includes(method)) continue;
             }
 
-            middlewares.push(...route.middleware);
+            // middlewares.push(...route.middleware);
 
             const routeResult = await runMiddlewareChain(middlewares, request, context);
             if (routeResult) return applyContextHeaders(routeResult, context);

@@ -5,3 +5,9 @@ export const loggerMiddleware: MiddlewareFunc = async (request: NextRequest) => 
 
     return NextResponse.next();
 };
+export const identityMiddleware = (identity: string): MiddlewareFunc => {
+    return async (request: NextRequest) => {
+        console.log('[IdentityMiddleware] Identity:', identity);
+        return NextResponse.next();
+    }
+};

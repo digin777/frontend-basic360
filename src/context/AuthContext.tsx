@@ -102,7 +102,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
         setUser(loggedInUser);
         authService.storeUser(loggedInUser);
-
         // Fetch user roles
         const userRoles = await authService.getUserRoles();
         setRoles(userRoles.map((r) => r.arn));
