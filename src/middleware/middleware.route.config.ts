@@ -1,6 +1,6 @@
 import { MiddlewareRouteConfig } from '@/types/middleware.type';
 import { tenantMiddleware } from './tenantMiddleware';
-import { sampleMiddleware } from './sampleMiddleware';
+import { loggerMiddleware } from './loggerMiddleware';
 
 export const middlewareRouteConfig: MiddlewareRouteConfig = {
     common: [tenantMiddleware],
@@ -11,7 +11,7 @@ export const middlewareRouteConfig: MiddlewareRouteConfig = {
             children: [
                 {
                     path: 'stores',
-                    middleware: [sampleMiddleware],
+                    middleware: [loggerMiddleware],
                 },
             ],
         },
