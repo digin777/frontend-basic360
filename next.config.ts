@@ -49,12 +49,13 @@ const nextConfig: NextConfig = {
   },
 
   // Rewrites for API proxy (optional, for avoiding CORS in development)
+  // NextAuth routes (/api/auth/*) are excluded so Next.js handles them directly
   async rewrites() {
     return process.env.NODE_ENV === 'development'
       ? [
           {
-            source: '/api/:path*',
-            destination: 'http://localhost:3000/api/:path*',
+            source: '/api/v1/:path*',
+            destination: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4200'}/api/v1/:path*`,
           },
         ]
       : [];
