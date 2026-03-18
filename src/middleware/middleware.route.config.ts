@@ -1,9 +1,10 @@
 import { MiddlewareRouteConfig } from '@/types/middleware.type';
 import { tenantMiddleware } from './tenantMiddleware';
+import { authMiddleware } from './authMiddleware';
 import { identityMiddleware, loggerMiddleware } from './loggerMiddleware';
 
 export const middlewareRouteConfig: MiddlewareRouteConfig = {
-    common: [tenantMiddleware],
+    common: [tenantMiddleware, authMiddleware],
     routes: [
         {
             path: '/',

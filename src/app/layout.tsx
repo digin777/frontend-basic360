@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
+import { SessionProvider } from 'next-auth/react';
 import { ToastProvider } from '@/components/ui/Toast';
 import { AuthProvider } from '@/context/AuthContext';
 import { TenantProvider } from '@/context/TenantContext';
@@ -57,15 +58,16 @@ export default function RootLayout({
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body className="min-h-screen bg-neutral-50 dark:bg-neutral-950 antialiased">
-        <AuthProvider>
-          <TenantProvider>
-            <ToastProvider position="top-right">
-              {children}
-            </ToastProvider>
-          </TenantProvider>
-        </AuthProvider>
+        <SessionProvider>
+          <AuthProvider>
+            <TenantProvider>
+              <ToastProvider position="top-right">
+                {children}
+              </ToastProvider>
+            </TenantProvider>
+          </AuthProvider>
+        </SessionProvider>
       </body>
     </html>
   );
 }
-

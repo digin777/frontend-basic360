@@ -1,0 +1,116 @@
+import NextAuth, { CredentialsSignin } from 'next-auth';
+import Credentials from 'next-auth/providers/credentials';
+import { authConfig } from './auth.config';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4200';
+
+class TwoFactorRequired extends CredentialsSignin {
+  code = 'two_factor_required';
+}
+
+class InvalidCredentials extends CredentialsSignin {
+  code = 'invalid_credentials';
+  constructor(message?: string) {
+    super(message);
+    if (message) this.message = message;
+  }
+}
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  ...authConfig,
+  providers: [
+    Credentials({
+      credentials: {
+        email: { label: 'Email', type: 'email' },
+        password: { label: 'Password', type: 'password' },
+        twoFactorCode: { label: '2FA Code', type: 'text' },
+        tenantSlug: { label: 'Tenant', type: 'text' },
+      },
+      async authorize(credentials) {
+        const { email, password, twoFactorCode, tenantSlug } = credentials as {
+          email: string;
+          password: string;
+          twoFactorCode?: string;
+          tenantSlug?: string;
+        };
+
+        if (!email || !password) return null;
+
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (tenantSlug) {
+          headers['X-Tenant-Slug'] = tenantSlug;
+        }
+
+        const loginResponse = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ email, password, twoFactorCode }),
+        });
+
+        if (!loginResponse.ok) {
+          const errorData = await loginResponse.json().catch(() => null);
+          const message = errorData?.message || 'Invalid credentials';
+
+          if (
+            message.toLowerCase().includes('2fa') ||
+            message.toLowerCase().includes('two-factor')
+          ) {
+            throw new TwoFactorRequired();
+          }
+
+          throw new InvalidCredentials(message);
+        }
+
+        const loginData = await loginResponse.json();
+        const user = loginData.data?.user || loginData.user;
+        const token = loginData.data?.token || loginData.token;
+
+        if (!user || !token) return null;
+
+        let roles: string[] = [];
+        try {
+          const rolesHeaders: Record<string, string> = {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          };
+          if (tenantSlug) {
+            rolesHeaders['X-Tenant-Slug'] = tenantSlug;
+          }
+
+          const rolesResponse = await fetch(`${API_BASE_URL}/api/v1/auth/roles`, {
+            method: 'GET',
+            headers: rolesHeaders,
+          });
+
+          if (rolesResponse.ok) {
+            const rolesData = await rolesResponse.json();
+            const rawRoles = rolesData.data?.roles || rolesData.roles || [];
+            roles = rawRoles.map((r: { arn: string } | string) =>
+              typeof r === 'string' ? r : r.arn
+            );
+          }
+        } catch {
+          // Roles fetch failed — continue with empty roles
+        }
+
+        return {
+          id: user.id,
+          email: user.email,
+          username: user.username,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          phoneNumber: user.phoneNumber,
+          isActive: user.isActive,
+          isEmailVerified: user.isEmailVerified,
+          isTwoFactorEnabled: user.isTwoFactorEnabled,
+          tenantId: user.tenantId,
+          isTenantOwner: user.isTenantOwner,
+          accessToken: token,
+          roles,
+        };
+      },
+    }),
+  ],
+});

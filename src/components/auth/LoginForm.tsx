@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@/context/AuthContext';
+import { signIn } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/Card';
 import { loginSchema, type LoginFormData, validate, getFieldError } from '@/lib/validation';
-import { getErrorMessage } from '@/lib/api/index';
 import { Mail, Lock, ArrowRight } from 'lucide-react';
 
 interface LoginFormProps {
@@ -22,9 +22,9 @@ export const LoginForm = ({
   description = 'Sign in to your account to continue',
   footer,
 }: LoginFormProps) => {
-  const { login, isLoading } = useAuth();
+  const router = useRouter();
   const { error: showError } = useToast();
-  
+
   const [formData, setFormData] = useState<LoginFormData>({
     email: '',
     password: '',
@@ -32,11 +32,11 @@ export const LoginForm = ({
   });
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [show2FA, setShow2FA] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    // Clear error when user starts typing
     if (errors[name]) {
       setErrors((prev) => {
         const newErrors = { ...prev };
@@ -49,24 +49,43 @@ export const LoginForm = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validate form
     const result = validate(loginSchema, formData);
     if (!result.success) {
       setErrors(result.errors || {});
       return;
     }
 
+    setIsSubmitting(true);
+
     try {
-      await login(formData.email, formData.password, formData.twoFactorCode || undefined);
-    } catch (err: unknown) {
-      const message = getErrorMessage(err);
-      
-      // Check if 2FA is required
-      if (message.toLowerCase().includes('2fa') || message.toLowerCase().includes('two-factor')) {
-        setShow2FA(true);
-      } else {
+      const response = await signIn('credentials', {
+        email: formData.email,
+        password: formData.password,
+        twoFactorCode: formData.twoFactorCode || '',
+        redirect: false,
+      });
+
+      if (!response?.ok) {
+        if (response?.code === 'two_factor_required') {
+          setShow2FA(true);
+          setIsSubmitting(false);
+          return;
+        }
+
+        const message =
+          response?.code === 'invalid_credentials'
+            ? 'Invalid email or password'
+            : 'Login failed. Please check your credentials.';
         showError('Login failed', message);
+        setIsSubmitting(false);
+        return;
       }
+
+      router.push('/dashboard');
+      router.refresh();
+    } catch {
+      showError('Login failed', 'An unexpected error occurred.');
+      setIsSubmitting(false);
     }
   };
 
@@ -76,7 +95,7 @@ export const LoginForm = ({
         title={title}
         description={description}
       />
-      
+
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-5">
           <Input
@@ -89,7 +108,7 @@ export const LoginForm = ({
             placeholder="you@example.com"
             leftIcon={<Mail className="h-5 w-5" />}
             autoComplete="email"
-            disabled={isLoading}
+            disabled={isSubmitting}
             required
           />
 
@@ -103,7 +122,7 @@ export const LoginForm = ({
             placeholder="••••••••"
             leftIcon={<Lock className="h-5 w-5" />}
             autoComplete="current-password"
-            disabled={isLoading}
+            disabled={isSubmitting}
             required
           />
 
@@ -118,7 +137,7 @@ export const LoginForm = ({
               placeholder="000000"
               helperText="Enter the 6-digit code from your authenticator app"
               maxLength={6}
-              disabled={isLoading}
+              disabled={isSubmitting}
             />
           )}
 
@@ -132,7 +151,7 @@ export const LoginForm = ({
                 Remember me
               </span>
             </label>
-            
+
             <Link
               href="/forgot-password"
               className="text-sm font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400"
@@ -144,7 +163,7 @@ export const LoginForm = ({
           <Button
             type="submit"
             fullWidth
-            isLoading={isLoading}
+            isLoading={isSubmitting}
             rightIcon={<ArrowRight className="h-4 w-4" />}
           >
             Sign in
@@ -168,4 +187,3 @@ export const LoginForm = ({
     </Card>
   );
 };
-

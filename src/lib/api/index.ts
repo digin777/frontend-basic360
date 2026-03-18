@@ -22,6 +22,7 @@ interface NextFetchRequestConfig {
 class ApiClient {
   private baseUrl: string;
   private defaultHeaders: HeadersInit;
+  private token: string | null = null;
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl;
@@ -30,59 +31,26 @@ class ApiClient {
     };
   }
 
-  /**
-   * Get the authentication token from storage
-   */
-  private getAuthToken(): string | null {
-    if (typeof window === 'undefined') return null;
-    return localStorage.getItem('accessToken');
-  }
-
-  /**
-   * Set the authentication token in storage
-   */
   setAuthToken(token: string): void {
-    if (typeof window === 'undefined') return;
-    localStorage.setItem('accessToken', token);
+    this.token = token;
   }
 
-  /**
-   * Remove the authentication token from storage
-   */
   removeAuthToken(): void {
-    if (typeof window === 'undefined') return;
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
+    this.token = null;
   }
 
-  /**
-   * Set refresh token
-   */
-  setRefreshToken(token: string): void {
-    if (typeof window === 'undefined') return;
-    localStorage.setItem('refreshToken', token);
+  getAuthToken(): string | null {
+    return this.token;
   }
 
-  /**
-   * Get refresh token
-   */
-  getRefreshToken(): string | null {
-    if (typeof window === 'undefined') return null;
-    return localStorage.getItem('refreshToken');
-  }
-
-  /**
-   * Build headers for the request
-   */
   private buildHeaders(customHeaders?: HeadersInit): HeadersInit {
     const headers: Record<string, string> = {
       ...this.defaultHeaders as Record<string, string>,
       ...customHeaders as Record<string, string>,
     };
 
-    const token = this.getAuthToken();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
     }
 
     const tenantSlug = getTenantSlug();
@@ -93,12 +61,9 @@ class ApiClient {
     return headers;
   }
 
-  /**
-   * Handle API response
-   */
   private async handleResponse<T>(response: Response): Promise<ApiResponse<T>> {
     const contentType = response.headers.get('content-type');
-    
+
     if (!contentType || !contentType.includes('application/json')) {
       if (!response.ok) {
         throw {
@@ -122,9 +87,6 @@ class ApiClient {
     return data as ApiResponse<T>;
   }
 
-  /**
-   * Make an HTTP request
-   */
   async request<T>(endpoint: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
     const {
       method = 'GET',
@@ -136,7 +98,7 @@ class ApiClient {
     } = options;
 
     const url = `${this.baseUrl}${endpoint}`;
-    
+
     const fetchOptions: RequestInit & { next?: NextFetchRequestConfig } = {
       method,
       headers: this.buildHeaders(headers),
@@ -162,7 +124,7 @@ class ApiClient {
       if ((error as ApiError).status) {
         throw error;
       }
-      
+
       throw {
         status: 'error',
         message: error instanceof Error ? error.message : 'Network error occurred',
@@ -170,7 +132,6 @@ class ApiClient {
     }
   }
 
-  // Convenience methods
   async get<T>(endpoint: string, options?: Omit<RequestOptions, 'method' | 'body'>): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, { ...options, method: 'GET' });
   }
@@ -192,13 +153,10 @@ class ApiClient {
   }
 }
 
-// Export a singleton instance
 export const apiClient = new ApiClient(API_BASE_URL);
 
-// Export the class for testing or multiple instances
 export { ApiClient };
 
-// Type guard for API errors
 export const isApiError = (error: unknown): error is ApiError => {
   return (
     typeof error === 'object' &&
@@ -208,7 +166,6 @@ export const isApiError = (error: unknown): error is ApiError => {
   );
 };
 
-// Helper to extract error message
 export const getErrorMessage = (error: unknown): string => {
   if (isApiError(error)) {
     return error.message;
@@ -218,4 +175,3 @@ export const getErrorMessage = (error: unknown): string => {
   }
   return 'An unexpected error occurred';
 };
-

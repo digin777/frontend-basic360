@@ -3,15 +3,24 @@
 import {
   createContext,
   useContext,
-  useEffect,
-  useState,
   useCallback,
+  useEffect,
   type ReactNode,
 } from 'react';
+import { useSession, signIn, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import type { User, Role } from '@/types';
-import * as authService from '@/lib/auth';
-import { getErrorMessage } from '@/lib/api/index';
+import type { User } from '@/types';
+import { apiClient } from '@/lib/api/index';
+import * as authHelpers from '@/lib/auth';
+
+export type RegisterData = {
+  email: string;
+  username: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  phoneNumber?: string;
+};
 
 interface AuthContextValue {
   user: User | null;
@@ -19,7 +28,7 @@ interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string, twoFactorCode?: string) => Promise<void>;
-  register: (data: authService.RegisterData) => Promise<void>;
+  register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   hasRole: (roleArn: string) => boolean;
@@ -43,139 +52,121 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider = ({ children }: AuthProviderProps) => {
+  const { data: session, status, update } = useSession();
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-  const [roles, setRoles] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
 
-  const isAuthenticated = !!user;
-  const isSuperAdmin = authService.isSuperAdmin(roles);
-  const isPlatformAdmin = authService.isPlatformAdmin(roles);
+  const isLoading = status === 'loading';
+  const isAuthenticated = status === 'authenticated' && !!session?.user;
 
-  // Initialize auth state
-  useEffect(() => {
-    const initAuth = async () => {
-      try {
-        // Check if we have a stored user/token
-        const storedUser = authService.getStoredUser();
-        const isAuth = authService.isAuthenticated();
-
-        if (storedUser && isAuth) {
-          setUser(storedUser);
-          
-          // Fetch fresh user data and roles
-          try {
-            const [freshUser, userRoles] = await Promise.all([
-              authService.getProfile(),
-              authService.getUserRoles(),
-            ]);
-            
-            setUser(freshUser);
-            setRoles(userRoles.map((r) => r.arn));
-            authService.storeUser(freshUser);
-          } catch {
-            // Token might be expired, clear auth
-            authService.clearStoredUser();
-            setUser(null);
-            setRoles([]);
-          }
-        }
-      } catch (error) {
-        console.error('Auth initialization error:', error);
-      } finally {
-        setIsLoading(false);
+  const user: User | null = session?.user
+    ? {
+        id: session.user.id,
+        email: session.user.email,
+        username: session.user.username,
+        firstName: session.user.firstName,
+        lastName: session.user.lastName,
+        phoneNumber: session.user.phoneNumber,
+        isActive: session.user.isActive,
+        isEmailVerified: session.user.isEmailVerified,
+        isTwoFactorEnabled: session.user.isTwoFactorEnabled,
+        tenantId: session.user.tenantId,
+        isTenantOwner: session.user.isTenantOwner,
+        createdAt: '',
+        updatedAt: '',
       }
-    };
+    : null;
 
-    initAuth();
-  }, []);
+  const roles = session?.roles ?? [];
+  const isSuperAdmin = authHelpers.isSuperAdmin(roles);
+  const isPlatformAdmin = authHelpers.isPlatformAdmin(roles);
+
+  useEffect(() => {
+    if (session?.accessToken) {
+      apiClient.setAuthToken(session.accessToken);
+    } else {
+      apiClient.removeAuthToken();
+    }
+  }, [session?.accessToken]);
 
   const login = useCallback(
     async (email: string, password: string, twoFactorCode?: string) => {
-      setIsLoading(true);
-      try {
-        const { user: loggedInUser } = await authService.login({
-          email,
-          password,
-          twoFactorCode,
-        });
+      const result = await signIn('credentials', {
+        email,
+        password,
+        twoFactorCode: twoFactorCode || '',
+        redirect: false,
+      });
 
-        setUser(loggedInUser);
-        authService.storeUser(loggedInUser);
-        // Fetch user roles
-        const userRoles = await authService.getUserRoles();
-        setRoles(userRoles.map((r) => r.arn));
-
-        router.push('/dashboard');
-      } finally {
-        setIsLoading(false);
+      if (result?.error) {
+        throw new Error(result.error);
       }
+
+      router.push('/dashboard');
     },
     [router]
   );
 
   const register = useCallback(
-    async (data: authService.RegisterData) => {
-      setIsLoading(true);
-      try {
-        const { user: newUser } = await authService.register(data);
+    async (data: RegisterData) => {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4200';
 
-        setUser(newUser);
-        authService.storeUser(newUser);
+      const response = await fetch(`${API_BASE_URL}/api/v1/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
 
-        // Fetch user roles
-        const userRoles = await authService.getUserRoles();
-        setRoles(userRoles.map((r) => r.arn));
-
-        router.push('/dashboard');
-      } finally {
-        setIsLoading(false);
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.message || 'Registration failed');
       }
+
+      const result = await signIn('credentials', {
+        email: data.email,
+        password: data.password,
+        redirect: false,
+      });
+
+      if (result?.error) {
+        throw new Error(result.error);
+      }
+
+      router.push('/dashboard');
     },
     [router]
   );
 
   const logout = useCallback(async () => {
-    setIsLoading(true);
     try {
-      await authService.logout();
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4200';
+      await fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.accessToken
+            ? { Authorization: `Bearer ${session.accessToken}` }
+            : {}),
+        },
+      }).catch(() => {});
     } finally {
-      setUser(null);
-      setRoles([]);
-      authService.clearStoredUser();
-      setIsLoading(false);
+      apiClient.removeAuthToken();
+      await signOut({ redirect: false });
       router.push('/login');
     }
-  }, [router]);
+  }, [router, session?.accessToken]);
 
   const refreshUser = useCallback(async () => {
     if (!isAuthenticated) return;
-
-    try {
-      const [freshUser, userRoles] = await Promise.all([
-        authService.getProfile(),
-        authService.getUserRoles(),
-      ]);
-
-      setUser(freshUser);
-      setRoles(userRoles.map((r) => r.arn));
-      authService.storeUser(freshUser);
-    } catch (error) {
-      console.error('Failed to refresh user:', error);
-    }
-  }, [isAuthenticated]);
+    await update();
+  }, [isAuthenticated, update]);
 
   const hasRole = useCallback(
-    (roleArn: string) => {
-      return authService.hasRole(roles, roleArn);
-    },
+    (roleArn: string) => authHelpers.hasRole(roles, roleArn),
     [roles]
   );
 
   const hasAnyRole = useCallback(
-    (roleArns: string[]) => {
-      return authService.hasAnyRole(roles, roleArns);
-    },
+    (roleArns: string[]) => authHelpers.hasAnyRole(roles, roleArns),
     [roles]
   );
 
@@ -200,4 +191,3 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     </AuthContext.Provider>
   );
 };
-
