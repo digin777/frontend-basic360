@@ -18,6 +18,8 @@ import {
   ChevronRight,
   Store,
   Receipt,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import type { NavItem } from '@/types';
 
@@ -27,6 +29,7 @@ interface SidebarProps {
   tenantName?: string;
   userRoles?: string[];
   collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
 const mainNavItems: NavItem[] = [
@@ -104,6 +107,7 @@ export const Sidebar = ({
   onClose,
   tenantName = 'My Organization',
   collapsed = false,
+  onToggleCollapse,
 }: SidebarProps) => {
   const pathname = usePathname();
 
@@ -236,7 +240,7 @@ export const Sidebar = ({
         <div
           className={cn(
             'flex-shrink-0 border-b border-neutral-200 dark:border-neutral-800',
-            collapsed ? 'p-4 lg:p-2 lg:py-3 lg:flex lg:justify-center' : 'p-4'
+            collapsed ? 'p-4 lg:p-2 lg:py-3' : 'p-4'
           )}
         >
           {collapsed ? (
@@ -255,17 +259,35 @@ export const Sidebar = ({
                   </p>
                 </div>
               </div>
-              {/* Desktop: icon only */}
-              <div
-                className="hidden lg:flex h-10 w-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 items-center justify-center shadow-lg shadow-primary-500/25"
-                title={tenantName}
-              >
-                <Building2 className="h-5 w-5 text-white" />
+              {/* Desktop: icon + toggle button stacked */}
+              <div className="hidden lg:flex flex-col items-center gap-2">
+                <div
+                  className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center shadow-lg shadow-primary-500/25"
+                  title={tenantName}
+                >
+                  <Building2 className="h-5 w-5 text-white" />
+                </div>
+                {onToggleCollapse && (
+                  <button
+                    type="button"
+                    onClick={onToggleCollapse}
+                    title="Expand sidebar"
+                    aria-label="Expand sidebar"
+                    className={cn(
+                      'flex items-center justify-center w-8 h-8 rounded-lg',
+                      'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200',
+                      'hover:bg-neutral-100 dark:hover:bg-neutral-800',
+                      'transition-colors'
+                    )}
+                  >
+                    <PanelLeftOpen className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </>
           ) : (
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center shadow-lg shadow-primary-500/25">
+              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center shadow-lg shadow-primary-500/25 flex-shrink-0">
                 <Building2 className="h-5 w-5 text-white" />
               </div>
               <div className="flex-1 min-w-0">
@@ -276,6 +298,23 @@ export const Sidebar = ({
                   Pro Plan
                 </p>
               </div>
+              {/* Collapse toggle — desktop only */}
+              {onToggleCollapse && (
+                <button
+                  type="button"
+                  onClick={onToggleCollapse}
+                  title="Collapse sidebar"
+                  aria-label="Collapse sidebar"
+                  className={cn(
+                    'hidden lg:flex items-center justify-center w-8 h-8 rounded-lg flex-shrink-0',
+                    'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200',
+                    'hover:bg-neutral-100 dark:hover:bg-neutral-800',
+                    'transition-colors'
+                  )}
+                >
+                  <PanelLeftClose className="h-4 w-4" />
+                </button>
+              )}
             </div>
           )}
         </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { Navbar } from '@/components/layout/Navbar';
@@ -14,11 +14,14 @@ export default function DashboardLayout({
 }) {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const pathname = usePathname();
 
-  // Collapse the main sidebar to icon-only when inside a store detail page
-  // e.g. /stores/abc123 or /stores/abc123/inventory — but NOT /stores (the list)
+  // Auto-collapse when entering a store detail page, restore when leaving
   const isStoreDetail = /^\/stores\/[^/]+/.test(pathname);
+  useEffect(() => {
+    setIsSidebarCollapsed(isStoreDetail);
+  }, [isStoreDetail]);
 
   const handleLogout = async () => {
     await logout();
@@ -26,6 +29,10 @@ export default function DashboardLayout({
 
   const handleMenuToggle = () => {
     setIsSidebarOpen((prev) => !prev);
+  };
+
+  const handleCollapseToggle = () => {
+    setIsSidebarCollapsed((prev) => !prev);
   };
 
   if (isLoading) {
@@ -42,7 +49,8 @@ export default function DashboardLayout({
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         tenantName={user?.firstName ? `${user.firstName}'s Org` : 'My Organization'}
-        collapsed={isStoreDetail}
+        collapsed={isSidebarCollapsed}
+        onToggleCollapse={handleCollapseToggle}
       />
 
       <div className="dashboard-content">
