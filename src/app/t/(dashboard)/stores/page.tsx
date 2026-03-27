@@ -34,6 +34,7 @@ import {
   Calendar,
   Link as LinkIcon,
 } from 'lucide-react';
+import Link from 'next/link';
 
 const STORE_TYPES = [
   { value: 'retail', label: 'Retail' },
@@ -391,7 +392,9 @@ export default function StoresPage() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white flex-shrink-0">
+                            <Link href={`/stores/${store.id}`}>
                             <Building2 className="h-5 w-5" />
+                            </Link>
                           </div>
                           <div className="min-w-0">
                             <p className="font-medium text-neutral-900 dark:text-white truncate">

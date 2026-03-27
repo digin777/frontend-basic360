@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { Navbar } from '@/components/layout/Navbar';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -13,6 +14,11 @@ export default function DashboardLayout({
 }) {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const pathname = usePathname();
+
+  // Collapse the main sidebar to icon-only when inside a store detail page
+  // e.g. /stores/abc123 or /stores/abc123/inventory — but NOT /stores (the list)
+  const isStoreDetail = /^\/stores\/[^/]+/.test(pathname);
 
   const handleLogout = async () => {
     await logout();
@@ -36,6 +42,7 @@ export default function DashboardLayout({
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         tenantName={user?.firstName ? `${user.firstName}'s Org` : 'My Organization'}
+        collapsed={isStoreDetail}
       />
 
       <div className="dashboard-content">

@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/Toast';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/Card';
+import { useTenant } from '@/context/TenantContext';
 import { loginSchema, type LoginFormData, validate, getFieldError } from '@/lib/validation';
 import { Mail, Lock, ArrowRight } from 'lucide-react';
 
@@ -33,7 +34,7 @@ export const LoginForm = ({
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [show2FA, setShow2FA] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
+  const { tenantSlug } = useTenant();
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -62,6 +63,7 @@ export const LoginForm = ({
         email: formData.email,
         password: formData.password,
         twoFactorCode: formData.twoFactorCode || '',
+        tenantSlug: tenantSlug || '',
         redirect: false,
       });
 
@@ -75,16 +77,18 @@ export const LoginForm = ({
         const message =
           response?.code === 'invalid_credentials'
             ? 'Invalid email or password'
-            : 'Login failed. Please check your credentials.';
+            : response?.error || 'Login failed. Please check your credentials.';
         showError('Login failed', message);
         setIsSubmitting(false);
         return;
       }
 
-      router.push('/dashboard');
       router.refresh();
-    } catch {
-      showError('Login failed', 'An unexpected error occurred.');
+      router.push('/dashboard');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'An unexpected error occurred.';
+      showError('Login failed', message);
+    } finally {
       setIsSubmitting(false);
     }
   };

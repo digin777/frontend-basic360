@@ -33,7 +33,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           twoFactorCode?: string;
           tenantSlug?: string;
         };
-
         if (!email || !password) return null;
 
         const headers: Record<string, string> = {
@@ -43,12 +42,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           headers['X-Tenant-Slug'] = tenantSlug;
         }
 
+        const loginBody: Record<string, string> = { email, password };
+        if (twoFactorCode && twoFactorCode.trim().length === 6) {
+          loginBody.twoFactorCode = twoFactorCode.trim();
+        }
+
         const loginResponse = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
           method: 'POST',
           headers,
-          body: JSON.stringify({ email, password, twoFactorCode }),
+          body: JSON.stringify(loginBody),
         });
-
         if (!loginResponse.ok) {
           const errorData = await loginResponse.json().catch(() => null);
           const message = errorData?.message || 'Invalid credentials';
