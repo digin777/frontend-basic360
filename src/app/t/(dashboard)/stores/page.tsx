@@ -123,6 +123,7 @@ export default function StoresPage() {
   const [isTaxRatesLoading, setIsTaxRatesLoading] = useState(false);
 
   const [showActionsId, setShowActionsId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<{ top: number; right: number } | null>(null);
 
   const fetchStores = useCallback(async () => {
     setIsLoading(true);
@@ -457,29 +458,51 @@ export default function StoresPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
-                        <div className="relative inline-block">
+                        <div className="inline-block">
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() =>
-                              setShowActionsId(showActionsId === store.id ? null : store.id)
-                            }
+                            onClick={(e) => {
+                              if (showActionsId === store.id) {
+                                setShowActionsId(null);
+                                setMenuAnchor(null);
+                              } else {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                setMenuAnchor({
+                                  top: rect.bottom + 4,
+                                  right: window.innerWidth - rect.right,
+                                });
+                                setShowActionsId(store.id);
+                              }
+                            }}
                             aria-label="Store actions"
                           >
                             <MoreVertical className="h-4 w-4" />
                           </Button>
-                          {showActionsId === store.id && (
+                          {showActionsId === store.id && menuAnchor && (
                             <>
                               <div
-                                className="fixed inset-0 z-10"
-                                onClick={() => setShowActionsId(null)}
+                                className="fixed inset-0 z-[998]"
+                                onClick={() => { setShowActionsId(null); setMenuAnchor(null); }}
                                 aria-hidden="true"
                               />
-                              <div className="absolute right-0 top-full mt-1 w-48 z-20 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 shadow-lg py-1">
+                              <div
+                                className="fixed w-48 z-[999] bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-700 shadow-xl py-1"
+                                style={{ top: menuAnchor.top, right: menuAnchor.right }}
+                              >
+                                <Link
+                                  href={`/stores/${store.id}/inventory`}
+                                  className="w-full px-4 py-2.5 text-left text-sm text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2"
+                                  tabIndex={0}
+                                  onClick={() => { setShowActionsId(null); setMenuAnchor(null); }}
+                                >
+                                  <Package className="h-4 w-4" />
+                                  Inventory
+                                </Link>
                                 <button
                                   type="button"
                                   onClick={() => handleOpenAssignModal(store.id)}
-                                  className="w-full px-4 py-2 text-left text-sm text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2"
+                                  className="w-full px-4 py-2.5 text-left text-sm text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2"
                                   tabIndex={0}
                                 >
                                   <Receipt className="h-4 w-4" />
@@ -489,17 +512,18 @@ export default function StoresPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleSetDefault(store.id)}
-                                    className="w-full px-4 py-2 text-left text-sm text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2"
+                                    className="w-full px-4 py-2.5 text-left text-sm text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2"
                                     tabIndex={0}
                                   >
                                     <Star className="h-4 w-4" />
                                     Set as Default
                                   </button>
                                 )}
+                                <div className="h-px bg-neutral-100 dark:bg-neutral-700 mx-2 my-1" />
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteStore(store.id)}
-                                  className="w-full px-4 py-2 text-left text-sm text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-500/10 flex items-center gap-2"
+                                  className="w-full px-4 py-2.5 text-left text-sm text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-500/10 flex items-center gap-2"
                                   tabIndex={0}
                                 >
                                   <Trash2 className="h-4 w-4" />

@@ -20,6 +20,7 @@ import {
   Receipt,
   PanelLeftClose,
   PanelLeftOpen,
+  Package,
 } from 'lucide-react';
 import type { NavItem } from '@/types';
 
@@ -42,6 +43,11 @@ const mainNavItems: NavItem[] = [
     label: 'Stores',
     href: '/stores',
     icon: Store,
+  },
+  {
+    label: 'Products',
+    href: '/products',
+    icon: Package,
   },
   {
     label: 'Tax Rates',

@@ -40,11 +40,9 @@ export default function StoreLayout({ children, params }: StoreLayoutProps) {
   const storeName = store?.name ?? store?.displayName ?? 'Store';
 
   return (
-    // Stretch to fill the full dashboard-main height, bleed out of its padding
-    // so the StoreSidebar aligns flush with the main Sidebar border
-    <div className="flex -m-4 sm:-m-6 lg:-m-8 lg:min-h-[calc(100vh-4rem)]">
+    <div className="flex -m-4 sm:-m-6 lg:-m-8">
       <StoreSidebar storeId={id} storeName={storeName} />
-      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         {children}
       </div>
     </div>

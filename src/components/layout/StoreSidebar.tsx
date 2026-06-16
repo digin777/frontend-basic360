@@ -79,7 +79,7 @@ export const StoreSidebar = ({ storeId, storeName }: StoreSidebarProps) => {
         'flex-shrink-0',
         'bg-white dark:bg-neutral-900',
         'border-r border-neutral-200 dark:border-neutral-800',
-        'lg:sticky lg:top-0 lg:h-[calc(100vh-4rem)] lg:w-52 xl:w-56',
+        'lg:sticky lg:top-16 lg:self-start lg:h-[calc(100vh-4rem)] lg:w-52 xl:w-56',
         // Mobile: full-width card above content
         'w-full border-r-0 border-b lg:border-b-0 lg:border-r'
       )}

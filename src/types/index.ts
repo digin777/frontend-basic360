@@ -399,6 +399,77 @@ export interface CreateTaxRateData {
 export interface UpdateTaxRateData extends Partial<CreateTaxRateData> {}
 
 // ============================================
+// Inventory Types
+// ============================================
+
+export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
+
+export interface InventoryItem {
+  id: string;
+  storeId: string;
+  productId: string;
+  productName: string;
+  productSku: string | null;
+  productBarcode: string | null;
+  productBrand: string | null;
+  productImageUrl: string | null;
+  productSellingPrice: string;
+  productCurrency: string | null;
+  productIsActive: boolean;
+  productCategoryId?: string | null;
+  productCategoryName?: string | null;
+  quantity: number;
+  batchCount?: number;
+  nearestExpiration?: string | null;
+  reOrderLevel: number | null;
+  expirationDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InventoryLevel {
+  id: string;
+  storeId: string;
+  productId: string;
+  productName: string;
+  productSku: string | null;
+  batchNumber: string | null;
+  lotNumber: string | null;
+  expirationDate: string | null;
+  manufacturingDate: string | null;
+  quantityOnHand: number;
+  quantityAvailable: number;
+  quantityReserved: number;
+  unitCost: string | null;
+  status: string;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateInventoryLevelData {
+  productId: string;
+  quantity: number;
+  batchNumber?: string;
+  lotNumber?: string;
+  expirationDate?: string;
+  manufacturingDate?: string;
+  unitCost?: number;
+  notes?: string;
+}
+
+export interface UpdateInventoryLevelData {
+  quantity?: number;
+  batchNumber?: string;
+  lotNumber?: string;
+  expirationDate?: string | null;
+  manufacturingDate?: string | null;
+  unitCost?: number | null;
+  notes?: string | null;
+  status?: 'available' | 'reserved' | 'quarantine' | 'hold' | 'damaged';
+}
+
+// ============================================
 // API Response Types
 // ============================================
 
@@ -476,4 +547,108 @@ export interface Breadcrumb {
   label: string;
   href?: string;
 }
+
+// ============================================
+// Product Types
+// ============================================
+
+export interface Product {
+  id: string;
+  tenantId: string;
+  name: string;
+  description: string | null;
+  shortDescription: string | null;
+  sku: string | null;
+  barcode: string | null;
+  upc: string | null;
+  ean: string | null;
+  brand: string | null;
+  categoryId: string | null;
+  supplierId: string | null;
+  productType: string | null;
+  currency: string | null;
+  sellingPrice: string;
+  costPrice: string;
+  compareAtPrice: string | null;
+  wholesalePrice: string | null;
+  marginPercent: string | null;
+  markupPercent: string | null;
+  taxable: boolean;
+  unitOfMeasure: string;
+  weight: string | null;
+  weightUnit: string | null;
+  stock: number;
+  reservedStock: number | null;
+  availableStock: number | null;
+  lowStockThreshold: number | null;
+  highStockThreshold: number | null;
+  reorderPoint: number | null;
+  reorderQuantity: number | null;
+  trackInventory: boolean;
+  allowBackorder: boolean;
+  imageUrl: string | null;
+  imageUrls: unknown;
+  thumbnailUrl: string | null;
+  isActive: boolean;
+  isFeatured: boolean;
+  isOnSale: boolean;
+  visibleOnStorefront: boolean;
+  visibleOnPos: boolean;
+  tags: unknown;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductListItem {
+  id: string;
+  name: string;
+  sku: string | null;
+  barcode: string | null;
+  brand: string | null;
+  productType: string | null;
+  currency: string | null;
+  sellingPrice: string;
+  costPrice: string;
+  stock: number;
+  isActive: boolean;
+  isFeatured: boolean;
+  imageUrl: string | null;
+  categoryId: string | null;
+  createdAt: string;
+}
+
+export interface CreateProductData {
+  name: string;
+  description?: string;
+  shortDescription?: string;
+  sku?: string;
+  barcode?: string;
+  upc?: string;
+  ean?: string;
+  brand?: string;
+  categoryId?: string;
+  supplierId?: string;
+  productType?: 'physical' | 'digital' | 'service';
+  currency?: string;
+  sellingPrice: number;
+  costPrice: number;
+  compareAtPrice?: number;
+  wholesalePrice?: number;
+  taxable?: boolean;
+  unitOfMeasure?: string;
+  weight?: number;
+  weightUnit?: 'kg' | 'lb' | 'oz' | 'g';
+  stock?: number;
+  lowStockThreshold?: number;
+  reorderPoint?: number;
+  reorderQuantity?: number;
+  trackInventory?: boolean;
+  allowBackorder?: boolean;
+  imageUrl?: string;
+  isActive?: boolean;
+  isFeatured?: boolean;
+  tags?: string[];
+}
+
+export type UpdateProductData = Partial<CreateProductData>;
 
