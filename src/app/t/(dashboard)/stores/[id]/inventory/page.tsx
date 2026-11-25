@@ -403,8 +403,15 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
         title="Add Inventory Batch"
         description="Add stock with optional batch number and expiration date"
         size="lg"
+        stable
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={() => { setShowAddModal(false); resetAddForm(); }}>Cancel</Button>
+            <Button type="submit" form="add-batch-form" isLoading={isAdding} disabled={!selectedProductId}>Add Batch</Button>
+          </>
+        }
       >
-        <form onSubmit={handleAddBatch} className="space-y-4">
+        <form id="add-batch-form" onSubmit={handleAddBatch} className="space-y-4">
           <div>
             <label className="block text-sm font-medium mb-1.5">Product *</label>
             <Input
@@ -485,10 +492,6 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-2 border-t">
-            <Button type="button" variant="ghost" onClick={() => { setShowAddModal(false); resetAddForm(); }}>Cancel</Button>
-            <Button type="submit" isLoading={isAdding} disabled={!selectedProductId}>Add Batch</Button>
-          </div>
         </form>
       </Modal>
 
@@ -499,6 +502,23 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
         title={batchProduct ? `Batches — ${batchProduct.productName}` : 'Batches'}
         description={`Total available: ${batchProduct?.quantity ?? 0} units across ${batchProduct?.batchCount ?? 0} batch(es)`}
         size="lg"
+        footer={
+          batchProduct ? (
+            <Button
+              variant="outline"
+              leftIcon={<Plus className="h-4 w-4" />}
+              onClick={() => {
+                setSelectedProductId(batchProduct.productId);
+                setSelectedProductName(batchProduct.productName);
+                setProductSearch(batchProduct.productName);
+                setBatchProduct(null);
+                setShowAddModal(true);
+              }}
+            >
+              Add Another Batch
+            </Button>
+          ) : undefined
+        }
       >
         {loadingBatches ? (
           <TableSkeleton rows={3} columns={4} />
@@ -558,23 +578,6 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
           </div>
         )}
 
-        {batchProduct && (
-          <div className="mt-4 pt-4 border-t flex justify-end">
-            <Button
-              variant="outline"
-              leftIcon={<Plus className="h-4 w-4" />}
-              onClick={() => {
-                setSelectedProductId(batchProduct.productId);
-                setSelectedProductName(batchProduct.productName);
-                setProductSearch(batchProduct.productName);
-                setBatchProduct(null);
-                setShowAddModal(true);
-              }}
-            >
-              Add Another Batch
-            </Button>
-          </div>
-        )}
       </Modal>
 
       {/* Adjust Batch Modal */}
@@ -584,8 +587,14 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
         title="Edit Batch"
         description={adjustBatch ? `Batch ${formatBatchLabel(adjustBatch)}` : ''}
         size="sm"
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setAdjustBatch(null)}>Cancel</Button>
+            <Button type="submit" form="adjust-batch-form" isLoading={isAdjusting}>Save</Button>
+          </>
+        }
       >
-        <form onSubmit={handleAdjustBatch} className="space-y-4">
+        <form id="adjust-batch-form" onSubmit={handleAdjustBatch} className="space-y-4">
           <div>
             <label className="block text-sm font-medium mb-1.5">Batch Number</label>
             <Input
@@ -606,10 +615,6 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
           <div>
             <label className="block text-sm font-medium mb-1.5">Expiration Date</label>
             <Input type="date" value={adjustExpiration} onChange={(e) => setAdjustExpiration(e.target.value)} />
-          </div>
-          <div className="flex justify-end gap-3 pt-2 border-t">
-            <Button type="button" variant="ghost" onClick={() => setAdjustBatch(null)}>Cancel</Button>
-            <Button type="submit" isLoading={isAdjusting}>Save</Button>
           </div>
         </form>
       </Modal>

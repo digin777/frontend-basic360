@@ -16,9 +16,15 @@ interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>
 }
 
 const sizeStyles = {
-  sm: 'px-3 py-1.5 text-sm',
-  md: 'px-4 py-2.5 text-sm',
-  lg: 'px-4 py-3 text-base',
+  sm: 'py-1.5 text-sm',
+  md: 'py-2.5 text-sm',
+  lg: 'py-3 text-base',
+};
+
+const horizontalPadding = {
+  sm: { left: 'pl-3', right: 'pr-3', leftIcon: 'pl-9', rightIcon: 'pr-9' },
+  md: { left: 'pl-4', right: 'pr-4', leftIcon: 'pl-11', rightIcon: 'pr-11' },
+  lg: { left: 'pl-4', right: 'pr-4', leftIcon: 'pl-11', rightIcon: 'pr-11' },
 };
 
 const Input = forwardRef<HTMLInputElement, InputProps>(
@@ -96,16 +102,16 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
               error && [
                 'border-error-500 dark:border-error-500',
                 'focus:border-error-500 focus:ring-error-500/20',
-                'pr-10',
               ],
               success && [
                 'border-success-500 dark:border-success-500',
                 'focus:border-success-500 focus:ring-success-500/20',
-                'pr-10',
               ],
-              leftIcon && 'pl-10',
-              (rightIcon || isPassword) && 'pr-10',
               sizeStyles[size],
+              leftIcon ? horizontalPadding[size].leftIcon : horizontalPadding[size].left,
+              (rightIcon || isPassword || error || success)
+                ? horizontalPadding[size].rightIcon
+                : horizontalPadding[size].right,
               className
             )}
             {...props}

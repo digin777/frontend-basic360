@@ -392,14 +392,21 @@ export default function StoresPage() {
                     >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white flex-shrink-0">
-                            <Link href={`/stores/${store.id}`}>
+                          <Link
+                            href={`/stores/${store.id}`}
+                            className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white flex-shrink-0"
+                            aria-label={`Open ${store.displayName || store.name}`}
+                          >
                             <Building2 className="h-5 w-5" />
-                            </Link>
-                          </div>
+                          </Link>
                           <div className="min-w-0">
                             <p className="font-medium text-neutral-900 dark:text-white truncate">
-                              {store.displayName || store.name}
+                              <Link
+                                href={`/stores/${store.id}`}
+                                className="hover:text-primary-600 dark:hover:text-primary-400"
+                              >
+                                {store.displayName || store.name}
+                              </Link>
                               {store.isDefault && (
                                 <Badge variant="warning" size="sm" className="ml-2">
                                   <Star className="h-3 w-3 mr-0.5" />
@@ -554,8 +561,27 @@ export default function StoresPage() {
         title="Create Store"
         description="Add a new store location to your organization"
         size="lg"
+        stable
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setShowCreateModal(false);
+                setFormData(initialFormData);
+                setFormErrors({});
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" form="create-store-form" isLoading={isSubmitting}>
+              Create Store
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={handleCreateStore} className="space-y-6">
+        <form id="create-store-form" onSubmit={handleCreateStore} className="space-y-6">
           {/* Basic Information */}
           <div>
             <h4 className="text-sm font-semibold text-neutral-900 dark:text-white mb-3 flex items-center gap-2">
@@ -854,22 +880,6 @@ export default function StoresPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200 dark:border-neutral-700">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setShowCreateModal(false);
-                setFormData(initialFormData);
-                setFormErrors({});
-              }}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={isSubmitting}>
-              Create Store
-            </Button>
-          </div>
         </form>
       </Modal>
 
@@ -884,6 +894,28 @@ export default function StoresPage() {
         title="Assign Tax Rate"
         description="Select a tax rate to assign to this store"
         size="sm"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setShowAssignModal(false);
+                setSelectedStoreId(null);
+                setSelectedTaxRateId('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleAssignTaxRate}
+              isLoading={isAssigning}
+              disabled={!selectedTaxRateId || taxRates.length === 0}
+            >
+              Assign Tax Rate
+            </Button>
+          </>
+        }
       >
         <div className="space-y-4">
           {isTaxRatesLoading ? (
@@ -896,7 +928,6 @@ export default function StoresPage() {
               </p>
             </div>
           ) : (
-            <>
               <div className="w-full">
                 <label
                   htmlFor="taxRateSelect"
@@ -918,28 +949,6 @@ export default function StoresPage() {
                   ))}
                 </select>
               </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200 dark:border-neutral-700">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setShowAssignModal(false);
-                    setSelectedStoreId(null);
-                    setSelectedTaxRateId('');
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleAssignTaxRate}
-                  isLoading={isAssigning}
-                  disabled={!selectedTaxRateId}
-                >
-                  Assign Tax Rate
-                </Button>
-              </div>
-            </>
           )}
         </div>
       </Modal>

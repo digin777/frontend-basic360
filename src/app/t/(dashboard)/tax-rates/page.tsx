@@ -447,8 +447,27 @@ export default function TaxRatesPage() {
         title="Create Tax Rate"
         description="Add a new tax rate for your organization"
         size="lg"
+        stable
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setShowCreateModal(false);
+                setFormData(initialFormData);
+                setFormErrors({});
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" form="create-tax-rate-form" isLoading={isSubmitting}>
+              Create Tax Rate
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={handleCreateTaxRate} className="space-y-6">
+        <form id="create-tax-rate-form" onSubmit={handleCreateTaxRate} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               label="Tax Rate Name"
@@ -635,22 +654,6 @@ export default function TaxRatesPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200 dark:border-neutral-700">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setShowCreateModal(false);
-                setFormData(initialFormData);
-                setFormErrors({});
-              }}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={isSubmitting}>
-              Create Tax Rate
-            </Button>
-          </div>
         </form>
       </Modal>
     </div>

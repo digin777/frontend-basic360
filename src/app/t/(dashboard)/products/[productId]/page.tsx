@@ -410,8 +410,19 @@ export default function ProductDetailPage({
         title="Edit Product"
         description="Update the product details"
         size="xl"
+        stable
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={() => { setShowEditModal(false); setFormErrors({}); setActiveFormTab('basic'); }} disabled={isSubmitting}>
+              Cancel
+            </Button>
+            <Button type="submit" form="edit-product-form" isLoading={isSubmitting} leftIcon={<RefreshCw className="h-4 w-4" />}>
+              Save Changes
+            </Button>
+          </>
+        }
       >
-        <form onSubmit={handleSave} className="space-y-6">
+        <form id="edit-product-form" onSubmit={handleSave} className="space-y-6">
           <div className="flex flex-wrap gap-1 border-b border-neutral-200 dark:border-neutral-700 pb-3">
             <FormTabButton tab="basic" label="Basic Info" />
             <FormTabButton tab="pricing" label="Pricing" />
@@ -547,21 +558,6 @@ export default function ProductDetailPage({
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-4 border-t border-neutral-200 dark:border-neutral-700">
-            <div className="flex gap-1">
-              {(['basic', 'pricing', 'inventory', 'advanced'] as const).map((tab) => (
-                <button key={tab} type="button" onClick={() => setActiveFormTab(tab)} className={`h-2 rounded-full transition-all ${activeFormTab === tab ? 'bg-primary-500 w-4' : 'w-2 bg-neutral-300 dark:bg-neutral-600'}`} aria-label={`Go to ${tab} tab`} />
-              ))}
-            </div>
-            <div className="flex items-center gap-3">
-              <Button type="button" variant="ghost" onClick={() => { setShowEditModal(false); setFormErrors({}); setActiveFormTab('basic'); }} disabled={isSubmitting}>
-                Cancel
-              </Button>
-              <Button type="submit" isLoading={isSubmitting} leftIcon={<RefreshCw className="h-4 w-4" />}>
-                Save Changes
-              </Button>
-            </div>
-          </div>
         </form>
       </Modal>
     </div>

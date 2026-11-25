@@ -11,6 +11,10 @@ interface ModalProps {
   title: string;
   description?: string;
   children: ReactNode;
+  /** Actions pinned below the scroll area so they stay visible. */
+  footer?: ReactNode;
+  /** Keep a stable height so tab changes do not resize the dialog. */
+  stable?: boolean;
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
@@ -27,6 +31,8 @@ export const Modal = ({
   title,
   description,
   children,
+  footer,
+  stable = false,
   size = 'md',
 }: ModalProps) => {
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -73,6 +79,7 @@ export const Modal = ({
           'border border-neutral-200 dark:border-neutral-800',
           'animate-scale-in',
           'max-h-[90vh] flex flex-col',
+          stable && 'h-[min(720px,90vh)]',
           sizeStyles[size],
         )}
       >
@@ -101,9 +108,15 @@ export const Modal = ({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-6 min-h-0">
           {children}
         </div>
+
+        {footer && (
+          <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-4 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-900/80 rounded-b-2xl">
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
     document.body,
