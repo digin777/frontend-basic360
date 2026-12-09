@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { TableSkeleton } from '@/components/ui/Loading';
+import { useCanManage } from '@/hooks/useCanManage';
+import { ReadOnlyNotice } from '@/components/ui/ReadOnlyNotice';
 import { Modal } from '@/components/ui/Modal';
 import { taxRateApi } from '@/lib/api/taxRates';
 import { getErrorMessage } from '@/lib/api/index';
@@ -65,6 +67,10 @@ export default function TaxRatesPage() {
   const [taxRates, setTaxRates] = useState<TaxRateListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const canCreate = useCanManage('taxRates.create');
+  const canUpdate = useCanManage('taxRates.update');
+  const canDelete = useCanManage('taxRates.delete');
+  const showRowActions = canUpdate || canDelete;
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState<CreateTaxRateData>(initialFormData);
@@ -229,13 +235,17 @@ export default function TaxRatesPage() {
           </p>
         </div>
 
-        <Button
-          leftIcon={<Plus className="h-4 w-4" />}
-          onClick={() => setShowCreateModal(true)}
-        >
-          Create Tax Rate
-        </Button>
+        {canCreate && (
+          <Button
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => setShowCreateModal(true)}
+          >
+            Create Tax Rate
+          </Button>
+        )}
       </div>
+
+      {!showRowActions && !canCreate && <ReadOnlyNotice what="tax rates" />}
 
       {/* Filters */}
       <Card>
@@ -273,7 +283,7 @@ export default function TaxRatesPage() {
                   ? 'Try adjusting your search query'
                   : 'Create your first tax rate to get started'}
               </p>
-              {!searchQuery && (
+              {!searchQuery && canCreate && (
                 <Button
                   className="mt-4"
                   leftIcon={<Plus className="h-4 w-4" />}
@@ -306,9 +316,9 @@ export default function TaxRatesPage() {
                     <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-neutral-500 hidden lg:table-cell">
                       Created
                     </th>
-                    <th className="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                    {showRowActions && (<th className="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-neutral-500">
                       Actions
-                    </th>
+                    </th>)}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-200 dark:divide-neutral-700">
@@ -385,7 +395,7 @@ export default function TaxRatesPage() {
                           {formatRelativeTime(taxRate.createdAt)}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right">
+                      {showRowActions && (<td className="px-6 py-4 text-right">
                         <div className="inline-block">
                           <button
                             type="button"
@@ -417,7 +427,7 @@ export default function TaxRatesPage() {
                                 aria-hidden="true"
                               />
                               <div className="fixed w-48 z-[999] bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-700 shadow-xl py-1" style={{ top: menuAnchor.top, right: menuAnchor.right }}>
-                                {!taxRate.isDefault && (
+                                {canUpdate && !taxRate.isDefault && (
                                   <button
                                     type="button"
                                     onClick={() => handleSetDefault(taxRate.id)}
@@ -428,7 +438,7 @@ export default function TaxRatesPage() {
                                     Set as Default
                                   </button>
                                 )}
-                                <button
+                                {canDelete && (<button
                                   type="button"
                                   onClick={() => handleDeleteTaxRate(taxRate.id)}
                                   className="w-full px-4 py-2 text-left text-sm text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-500/10 flex items-center gap-2"
@@ -436,12 +446,12 @@ export default function TaxRatesPage() {
                                 >
                                   <Trash2 className="h-4 w-4" />
                                   Delete Tax Rate
-                                </button>
+                                </button>)}
                               </div>
                             </>
                           )}
                         </div>
-                      </td>
+                      </td>)}
                     </tr>
                   ))}
                 </tbody>

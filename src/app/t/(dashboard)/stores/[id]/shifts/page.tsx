@@ -299,6 +299,14 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
               <dt className="text-neutral-500">Sales</dt>
               <dd className="text-right">{reviewing.transactionCount ?? 0}</dd>
             </dl>
+            {reviewing.metadata?.lateSales && reviewing.metadata.lateSales.count > 0 && (
+              <p className="rounded-xl bg-warning-50 dark:bg-warning-500/10 px-4 py-3 text-warning-800 dark:text-warning-200">
+                <span className="font-medium">{reviewing.metadata.lateSales.count} sale{reviewing.metadata.lateSales.count === 1 ? '' : 's'} synced after this drawer closed</span>
+                {reviewing.metadata.lateSales.cashInCents > 0
+                  ? ` (${formatMoney((reviewing.metadata.lateSales.cashInCents / 100).toFixed(2), reviewing.currency)} in cash). The expected cash above does not include ${reviewing.metadata.lateSales.count === 1 ? 'it' : 'them'}, so the variance may be off by that amount.`
+                  : '. They were not paid in cash, so the cash variance is not affected.'}
+              </p>
+            )}
             {reviewing.varianceExplanation && (
               <p className="rounded-xl bg-neutral-50 dark:bg-neutral-800 px-4 py-3 text-neutral-600 dark:text-neutral-300">
                 <span className="font-medium">Cashier note:</span> {reviewing.varianceExplanation}

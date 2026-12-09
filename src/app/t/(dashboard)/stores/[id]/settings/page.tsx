@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useToast } from '@/components/ui/Toast';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { ImageUpload } from '@/components/ui/ImageUpload';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
@@ -28,7 +29,7 @@ type Hours = Record<Day, DayHours>;
 const TEXT_FIELDS = [
   'displayName', 'description', 'website', 'currency', 'email', 'phone', 'addressLine1', 'addressLine2', 'city', 'state',
   'postalCode', 'country', 'timezone', 'managerName', 'managerEmail', 'managerPhone', 'receiptPrefix',
-  'taxNumber', 'fiscalRegistrationNumber', 'notes',
+  'taxNumber', 'fiscalRegistrationNumber', 'notes', 'logoUrl',
 ] as const;
 const BOOL_FIELDS = [
   'acceptsCash', 'acceptsCards', 'acceptsOnlinePayments', 'hasPickup', 'hasDelivery', 'hasCurbside',
@@ -88,6 +89,48 @@ function Section({ title, description, dirty, saving, readOnly, onSave, onReset,
             {dirty && <span className="text-xs text-warning-600 mr-auto">Unsaved changes</span>}
             <Button variant="ghost" onClick={onReset} disabled={!dirty || saving}>Discard</Button>
             <Button onClick={onSave} isLoading={saving} disabled={!dirty}>Save changes</Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Store rule: tills may only sell while the cashier has an open cash drawer. Saved on its own (settings JSON). */
+function DrawerPolicy({ store, readOnly, onSaved }: { store: Store; readOnly: boolean; onSaved: (s: Store) => void }) {
+  const { success, error: showError } = useToast();
+  const saved = store.settings?.requireOpenDrawer === true;
+  const [value, setValue] = useState(saved);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => setValue(saved), [saved]);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await storeApi.update(store.id, { settings: { requireOpenDrawer: value } });
+      if (res.data?.store) onSaved(res.data.store);
+      success('Cash drawer rule saved', value ? 'Cashiers must open a drawer to sell' : 'Cashiers can sell without a drawer');
+    } catch (err) {
+      showError('Could not save', getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader title="Cash drawer" description="Control when this store's tills are allowed to sell" />
+      <CardContent>
+        <Toggle
+          label="Require an open cash drawer to sell"
+          hint="Cashiers must clock in and open a drawer first. A till that cannot reach the server keeps selling and syncs later."
+          checked={value}
+          disabled={readOnly}
+          onChange={setValue}
+        />
+        {!readOnly && (
+          <div className="mt-6 flex items-center justify-end gap-3 border-t border-neutral-200 dark:border-neutral-700 pt-4">
+            {value !== saved && <span className="text-xs text-warning-600 mr-auto">Unsaved changes</span>}
+            <Button variant="ghost" onClick={() => setValue(saved)} disabled={value === saved || saving}>Discard</Button>
+            <Button onClick={save} isLoading={saving} disabled={value === saved}>Save changes</Button>
           </div>
         )}
       </CardContent>
@@ -206,7 +249,7 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
     return Object.keys(next).length === 0;
   };
 
-  const GENERAL: ReadonlyArray<keyof FormState> = ['name', 'storeCode', 'storeType', 'displayName', 'description', 'website', 'currency'];
+  const GENERAL: ReadonlyArray<keyof FormState> = ['name', 'storeCode', 'storeType', 'displayName', 'description', 'website', 'currency', 'logoUrl'];
   const CONTACT: ReadonlyArray<keyof FormState> = ['email', 'phone', 'addressLine1', 'addressLine2', 'city', 'state', 'postalCode', 'country', 'timezone', 'managerName', 'managerEmail', 'managerPhone'];
   const SALES: ReadonlyArray<keyof FormState> = ['acceptsCash', 'acceptsCards', 'acceptsOnlinePayments', 'hasPickup', 'hasDelivery', 'hasCurbside', 'receiptPrefix', 'taxNumber', 'fiscalRegistrationNumber'];
   const INVENTORY: ReadonlyArray<keyof FormState> = ['trackInventory', 'allowNegativeInventory', 'isWarehouse'];
@@ -278,6 +321,16 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
             ['website', !!form.website && !url(form.website), 'Enter a full URL, e.g. https://example.com'],
           ]) && saveKeys('General', GENERAL)}>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <ImageUpload
+                label="Store logo"
+                kind="stores"
+                value={form.logoUrl}
+                onChange={(url) => set('logoUrl', url ?? '')}
+                error={errors.logoUrl}
+                hint="Shown on the store page. JPG, PNG, GIF or WebP, up to 5 MB. Save changes to keep it."
+              />
+            </div>
             <Input label="Store name *" value={form.name} onChange={(e) => set('name', e.target.value)} error={errors.name} />
             <Input label="Display name" value={form.displayName} onChange={(e) => set('displayName', e.target.value)} helperText="Shown on receipts and the POS if different" />
             <Input label="Store code" value={form.storeCode} onChange={(e) => set('storeCode', e.target.value.toUpperCase())} error={errors.storeCode} />
@@ -370,6 +423,8 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
             <Input label="Fiscal registration number" value={form.fiscalRegistrationNumber} onChange={(e) => set('fiscalRegistrationNumber', e.target.value)} />
           </div>
         </Section>
+
+        <DrawerPolicy store={store} readOnly={readOnly} onSaved={hydrate} />
 
         <BillFormatSettings store={store} currency={store.currency ?? 'USD'} readOnly={readOnly} onSaved={hydrate} />
 

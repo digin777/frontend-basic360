@@ -77,6 +77,8 @@ class ApiClient {
     const data = await response.json();
 
     if (!response.ok) {
+      // Someone's permissions probably changed under them: let the permission layer re-read them right away.
+      if (response.status === 403 && typeof window !== 'undefined' && !response.url.includes('/access/me')) window.dispatchEvent(new Event('permissions:stale'));
       throw {
         status: data.status || 'error',
         message: data.message || `HTTP error! status: ${response.status}`,
@@ -85,6 +87,22 @@ class ApiClient {
     }
 
     return data as ApiResponse<T>;
+  }
+
+  /**
+   * POST a multipart form (file upload). Same auth and tenant headers as every other call, but no JSON content type:
+   * the browser must add its own `multipart/form-data; boundary=...`.
+   */
+  async upload<T>(endpoint: string, formData: FormData): Promise<ApiResponse<T>> {
+    const headers = this.buildHeaders() as Record<string, string>;
+    delete headers['Content-Type'];
+    try {
+      const response = await fetch(`${this.baseUrl}${endpoint}`, { method: 'POST', headers, body: formData, credentials: 'include' });
+      return await this.handleResponse<T>(response);
+    } catch (error) {
+      if ((error as ApiError).status) throw error;
+      throw { status: 'error', message: error instanceof Error ? error.message : 'Network error occurred' } as ApiError;
+    }
   }
 
   async request<T>(endpoint: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {

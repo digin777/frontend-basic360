@@ -31,6 +31,10 @@ interface AuthContextValue {
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  /** Swap in a new sign-in token (e.g. after a password change revoked the old one) without signing the person out. */
+  replaceAccessToken: (token: string) => Promise<void>;
+  /** Show a new (or removed) profile picture right away, without signing in again. */
+  setAvatarUrl: (url: string | null) => Promise<void>;
   hasRole: (roleArn: string) => boolean;
   hasAnyRole: (roleArns: string[]) => boolean;
   isSuperAdmin: boolean;
@@ -71,6 +75,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         isTwoFactorEnabled: session.user.isTwoFactorEnabled,
         tenantId: session.user.tenantId,
         isTenantOwner: session.user.isTenantOwner,
+        avatarUrl: session.user.avatarUrl ?? null,
         createdAt: '',
         updatedAt: '',
       }
@@ -160,6 +165,21 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     await update();
   }, [isAuthenticated, update]);
 
+  const replaceAccessToken = useCallback(
+    async (token: string) => {
+      apiClient.setAuthToken(token);
+      await update({ accessToken: token });
+    },
+    [update],
+  );
+
+  const setAvatarUrl = useCallback(
+    async (url: string | null) => {
+      await update({ avatarUrl: url });
+    },
+    [update],
+  );
+
   const hasRole = useCallback(
     (roleArn: string) => authHelpers.hasRole(roles, roleArn),
     [roles]
@@ -181,6 +201,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         register,
         logout,
         refreshUser,
+        replaceAccessToken,
+        setAvatarUrl,
         hasRole,
         hasAnyRole,
         isSuperAdmin,

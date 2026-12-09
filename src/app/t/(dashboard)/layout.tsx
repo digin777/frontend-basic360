@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Navbar } from '@/components/layout/Navbar';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { PermissionsProvider } from '@/context/PermissionsContext';
+import { RouteGuard } from '@/components/access/RouteGuard';
 import { LoadingPage } from '@/components/ui/Loading';
 import { tenantApi } from '@/lib/api/tenants';
 import type { Tenant } from '@/lib/api/tenants';
@@ -85,7 +86,7 @@ export default function DashboardLayout({
         />
 
         <main className="dashboard-main">
-          {children}
+          <RouteGuard>{children}</RouteGuard>
         </main>
       </div>
     </div>

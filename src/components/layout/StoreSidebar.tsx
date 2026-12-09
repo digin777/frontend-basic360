@@ -18,6 +18,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { NavItem } from '@/types';
+import { usePermissions } from '@/context/PermissionsContext';
 
 interface StoreSidebarProps {
   storeId: string;
@@ -76,7 +77,8 @@ const getStoreNavItems = (storeId: string): NavItem[] => [
 
 export const StoreSidebar = ({ storeId, storeName, currency }: StoreSidebarProps) => {
   const pathname = usePathname();
-  const navItems = getStoreNavItems(storeId);
+  const { canAccess } = usePermissions();
+  const navItems = getStoreNavItems(storeId).filter((i) => canAccess(i.href));
 
   const isActive = (href: string) => {
     if (href === `/stores/${storeId}`) {

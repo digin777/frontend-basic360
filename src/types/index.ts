@@ -14,6 +14,8 @@ export interface User {
   isTwoFactorEnabled: boolean;
   tenantId?: string;
   isTenantOwner?: boolean;
+  /** Profile picture (an uploaded image address). */
+  avatarUrl?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,6 +46,8 @@ export interface UpdateProfileData {
   phoneNumber?: string;
   username?: string;
   email?: string;
+  /** An uploaded picture's address; null removes it. */
+  avatarUrl?: string | null;
 }
 
 export interface ChangePasswordData {
@@ -671,7 +675,8 @@ export interface CreateProductData {
   tags?: string[];
 }
 
-export type UpdateProductData = Partial<CreateProductData>;
+/** `imageUrl: null` removes the product image. */
+export type UpdateProductData = Partial<Omit<CreateProductData, 'imageUrl'>> & { imageUrl?: string | null };
 
 
 // ---------------------------------------------------------------------------

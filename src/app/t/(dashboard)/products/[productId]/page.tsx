@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
+import { useCanManage } from '@/hooks/useCanManage';
+import { ImageUpload } from '@/components/ui/ImageUpload';
 import { LoadingPage } from '@/components/ui/Loading';
 import { productApi } from '@/lib/api/products';
 import { getErrorMessage } from '@/lib/api/index';
@@ -57,7 +59,10 @@ export default function ProductDetailPage({
   const { categoryOptions, categoryPathById, suppliers: supplierOptions, taxRates } = useCatalogLookups();
   const [product, setProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [showEditModal, setShowEditModal] = useState(searchParams.get('edit') === 'true');
+  const [imageBusy, setImageBusy] = useState(false);
+  const canUpdate = useCanManage('products.update');
+  // ?edit=true only opens the editor for someone who may edit.
+  const [showEditModal, setShowEditModal] = useState(searchParams.get('edit') === 'true' && canUpdate);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editData, setEditData] = useState<UpdateProductData>({});
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -157,6 +162,7 @@ export default function ProductDetailPage({
       for (const key of ['categoryId', 'supplierId', 'taxRateId'] as const) {
         if (!editData[key]) payload[key] = null;
       }
+      if (!editData.imageUrl) payload.imageUrl = null; // "Remove" in the image picker
       await productApi.update(productId, payload as UpdateProductData);
       success('Product updated', 'Changes saved successfully');
       setShowEditModal(false);
@@ -246,9 +252,9 @@ export default function ProductDetailPage({
           <Badge variant={product.isActive ? 'success' : 'error'} size="sm" dot>
             {product.isActive ? 'Active' : 'Inactive'}
           </Badge>
-          <Button leftIcon={<Pencil className="h-4 w-4" />} onClick={() => setShowEditModal(true)}>
+          {canUpdate && <Button leftIcon={<Pencil className="h-4 w-4" />} onClick={() => setShowEditModal(true)}>
             Edit Product
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -432,7 +438,7 @@ export default function ProductDetailPage({
             <Button type="button" variant="ghost" onClick={() => { setShowEditModal(false); setFormErrors({}); setActiveFormTab('basic'); }} disabled={isSubmitting}>
               Cancel
             </Button>
-            <Button type="submit" form="edit-product-form" isLoading={isSubmitting} leftIcon={<RefreshCw className="h-4 w-4" />}>
+            <Button type="submit" form="edit-product-form" isLoading={isSubmitting} disabled={imageBusy} leftIcon={<RefreshCw className="h-4 w-4" />}>
               Save Changes
             </Button>
           </>
@@ -503,8 +509,14 @@ export default function ProductDetailPage({
                 <textarea name="description" value={editData.description ?? ''} onChange={handleEditChange} rows={3} className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all resize-none" />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Image URL</label>
-                <Input name="imageUrl" value={editData.imageUrl ?? ''} onChange={handleEditChange} placeholder="https://example.com/image.jpg" error={formErrors.imageUrl} />
+                <ImageUpload
+                  label="Product image"
+                  kind="products"
+                  value={editData.imageUrl}
+                  onChange={(url) => setEditData((prev) => ({ ...prev, imageUrl: url ?? '' }))}
+                  onBusyChange={setImageBusy}
+                  error={formErrors.imageUrl}
+                />
               </div>
               <div className="sm:col-span-2">
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">

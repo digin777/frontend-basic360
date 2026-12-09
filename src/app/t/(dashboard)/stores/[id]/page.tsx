@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use } from 'react';
 import Link from 'next/link';
+import { usePermissions } from '@/context/PermissionsContext';
 import { storeApi } from '@/lib/api/stores';
 import { getErrorMessage } from '@/lib/api/index';
 import { useToast } from '@/components/ui/Toast';
@@ -89,6 +90,7 @@ export default function StorePage({
 }) {
   const { id } = use(params);
   const { error: showError } = useToast();
+  const { canAccess } = usePermissions();
 
   const [store, setStore] = useState<Store | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -517,7 +519,7 @@ export default function StorePage({
               { label: 'Sales', href: `/stores/${id}/sales`, icon: ShoppingCart },
               { label: 'Purchases', href: `/stores/${id}/purchases`, icon: Truck },
               { label: 'Reports', href: `/stores/${id}/reports`, icon: BarChart3 },
-            ].map(({ label, href, icon: Icon }) => (
+            ].filter((l) => canAccess(l.href)).map(({ label, href, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}

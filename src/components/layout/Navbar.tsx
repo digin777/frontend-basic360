@@ -171,6 +171,7 @@ export const Navbar = ({ user, onLogout, onMenuToggle, isSidebarOpen }: NavbarPr
                   >
                     <Avatar
                       name={`${user.firstName} ${user.lastName}`}
+                      src={user.avatarUrl ?? undefined}
                       size="sm"
                     />
                     <span className="hidden sm:block text-sm font-medium text-neutral-700 dark:text-neutral-200">

@@ -31,6 +31,8 @@ export interface DrawerRow {
   closingNotes: string | null;
   reviewNotes: string | null;
   transactionCount: number | null;
+  /** Sales that reached this drawer after it closed (offline sales that synced late). */
+  metadata?: { lateSales?: { count: number; cashInCents: number } } | null;
 }
 
 export interface Paged<T> {

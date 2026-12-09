@@ -13,7 +13,10 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { TableSkeleton } from '@/components/ui/Loading';
+import { useCanManage } from '@/hooks/useCanManage';
+import { ReadOnlyNotice } from '@/components/ui/ReadOnlyNotice';
 import { Modal } from '@/components/ui/Modal';
+import { ImageUpload } from '@/components/ui/ImageUpload';
 import { useCatalogLookups } from '@/hooks/useCatalogLookups';
 import { productApi } from '@/lib/api/products';
 import { getErrorMessage } from '@/lib/api/index';
@@ -84,6 +87,10 @@ export default function ProductsPage() {
   const [supplierFilter, setSupplierFilter] = useState('');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<PaginationMeta>();
+  const [imageBusy, setImageBusy] = useState(false);
+  const canCreate = useCanManage('products.create');
+  const canUpdate = useCanManage('products.update');
+  const canDelete = useCanManage('products.delete');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState<CreateProductData>(initialFormData);
@@ -251,13 +258,17 @@ export default function ProductsPage() {
             Global product catalogue — available across all stores
           </p>
         </div>
-        <Button
-          leftIcon={<Plus className="h-4 w-4" />}
-          onClick={() => setShowCreateModal(true)}
-        >
-          Add Product
-        </Button>
+        {canCreate && (
+          <Button
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => setShowCreateModal(true)}
+          >
+            Add Product
+          </Button>
+        )}
       </div>
+
+      {!canCreate && !canUpdate && !canDelete && <ReadOnlyNotice what="products" />}
 
       {/* Search */}
       <Card>
@@ -308,7 +319,7 @@ export default function ProductsPage() {
                   ? 'Try adjusting your search or filters'
                   : 'Add your first product to get started'}
               </p>
-              {!searchQuery && !categoryFilter && !supplierFilter && (
+              {!searchQuery && !categoryFilter && !supplierFilter && canCreate && (
                 <Button
                   className="mt-4"
                   leftIcon={<Plus className="h-4 w-4" />}
@@ -481,15 +492,15 @@ export default function ProductsPage() {
                                   <Eye className="h-4 w-4" />
                                   View Details
                                 </Link>
-                                <Link
+                                {canUpdate && (<Link
                                   href={`/products/${product.id}?edit=true`}
                                   className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors"
                                   onClick={() => { setShowActionsId(null); setMenuAnchor(null); }}
                                 >
                                   <Pencil className="h-4 w-4" />
                                   Edit Product
-                                </Link>
-                                <div className="h-px bg-neutral-200 dark:bg-neutral-700 mx-2 my-1" />
+                                </Link>)}
+                                {canDelete && (<><div className="h-px bg-neutral-200 dark:bg-neutral-700 mx-2 my-1" />
                                 <button
                                   type="button"
                                   onClick={() => { handleDeleteProduct(product.id); setMenuAnchor(null); }}
@@ -498,7 +509,7 @@ export default function ProductsPage() {
                                 >
                                   <Trash2 className="h-4 w-4" />
                                   Delete
-                                </button>
+                                </button></>)}
                               </div>
                             </>
                           )}
@@ -542,7 +553,7 @@ export default function ProductsPage() {
             >
               Cancel
             </Button>
-            <Button type="submit" form="create-product-form" isLoading={isSubmitting}>
+            <Button type="submit" form="create-product-form" isLoading={isSubmitting} disabled={imageBusy}>
               Create Product
             </Button>
           </>
@@ -693,14 +704,12 @@ export default function ProductsPage() {
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
-                    Image URL
-                  </label>
-                  <Input
-                    name="imageUrl"
-                    value={formData.imageUrl ?? ''}
-                    onChange={handleFormChange}
-                    placeholder="https://example.com/image.jpg"
+                  <ImageUpload
+                    label="Product image"
+                    kind="products"
+                    value={formData.imageUrl}
+                    onChange={(url) => setFormData((prev) => ({ ...prev, imageUrl: url ?? '' }))}
+                    onBusyChange={setImageBusy}
                     error={formErrors.imageUrl}
                   />
                 </div>

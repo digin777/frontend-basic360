@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { Avatar } from '@/components/ui/Avatar';
 import * as authService from '@/lib/auth';
+import { ImageUpload } from '@/components/ui/ImageUpload';
 import { getErrorMessage } from '@/lib/api/index';
 import {
   updateProfileSchema,
@@ -31,7 +32,8 @@ import {
 } from 'lucide-react';
 
 export default function ProfilePage() {
-  const { user, refreshUser, roles } = useAuth();
+  const { user, refreshUser, roles, replaceAccessToken, setAvatarUrl } = useAuth();
+  const [avatarSaving, setAvatarSaving] = useState(false);
   const { success, error: showError } = useToast();
 
   // Profile form state
@@ -113,7 +115,8 @@ export default function ProfilePage() {
 
     setPasswordLoading(true);
     try {
-      await authService.changePassword(passwordData);
+      const freshToken = await authService.changePassword(passwordData);
+      if (freshToken) await replaceAccessToken(freshToken); // keep this device signed in; other devices are signed out
       success('Password changed', 'Your password has been updated successfully');
       setIsChangingPassword(false);
       setPasswordData({
@@ -125,6 +128,20 @@ export default function ProfilePage() {
       showError('Password change failed', getErrorMessage(err));
     } finally {
       setPasswordLoading(false);
+    }
+  };
+
+  /** The picture is uploaded first (ImageUpload), then saved to the profile in one step. */
+  const changeAvatar = async (url: string | null) => {
+    setAvatarSaving(true);
+    try {
+      await authService.updateProfile({ avatarUrl: url });
+      await setAvatarUrl(url);
+      success(url ? 'Profile picture updated' : 'Profile picture removed');
+    } catch (err) {
+      showError('Could not update your picture', getErrorMessage(err));
+    } finally {
+      setAvatarSaving(false);
     }
   };
 
@@ -146,11 +163,16 @@ export default function ProfilePage() {
       <Card variant="elevated">
         <CardContent>
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-            <Avatar
-              name={`${user.firstName} ${user.lastName}`}
-              size="2xl"
-              className="ring-4 ring-primary-500/20"
-            />
+            <div className="shrink-0">
+              <ImageUpload
+                kind="avatars"
+                shape="round"
+                value={user.avatarUrl}
+                disabled={avatarSaving}
+                hint="Your profile picture. JPG, PNG, GIF or WebP, up to 5 MB."
+                onChange={(url) => void changeAvatar(url)}
+              />
+            </div>
             
             <div className="flex-1 text-center sm:text-left">
               <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">

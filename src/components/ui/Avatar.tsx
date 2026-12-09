@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, type ImgHTMLAttributes } from 'react';
+import { forwardRef, useEffect, useState, type ImgHTMLAttributes } from 'react';
 import { cn, getInitials } from '@/lib/utils';
 
 type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
@@ -49,6 +49,8 @@ const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     const initials = getInitials(name);
     const bgColor = getAvatarColor(name);
     const sizeStyle = sizeStyles[size];
+    const [failed, setFailed] = useState(false);
+    useEffect(() => setFailed(false), [src]);
 
     return (
       <div
@@ -61,8 +63,9 @@ const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
           className
         )}
       >
-        {src ? (
+        {src && !failed ? (
           <img
+            onError={() => setFailed(true)}
             src={src}
             alt={alt || name}
             className="h-full w-full object-cover"

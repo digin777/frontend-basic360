@@ -15,7 +15,7 @@ import { productApi } from '@/lib/api/products';
 import { categoryApi } from '@/lib/api/categories';
 import { supplierApi } from '@/lib/api/suppliers';
 import { customerApi } from '@/lib/api/customers';
-import { userApi } from '@/lib/api/users';
+import { accessApi } from '@/lib/api/access';
 import { auditApi } from '@/lib/api/audit';
 import { formatRelativeTime } from '@/lib/utils';
 import type { AuditLogItem } from '@/types';
@@ -39,6 +39,7 @@ const emptyCounts: Counts = {
 };
 
 /** A count is null when its request failed — shown as "—" rather than a misleading 0. */
+const denied = () => Promise.reject(new Error('no access'));
 const settled = <T,>(r: PromiseSettledResult<T>, pick: (v: T) => number | undefined): number | null =>
   r.status === 'fulfilled' ? pick(r.value) ?? null : null;
 
@@ -59,19 +60,22 @@ export default function DashboardPage() {
   const [activity, setActivity] = useState<AuditLogItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activityFailed, setActivityFailed] = useState(false);
-  const { can, loaded: permissionsLoaded } = usePermissions();
+  const { can, canAccess, loaded: permissionsLoaded } = usePermissions();
   const canViewAudit = can('audit.view');
+  // Only ask for what the person may view: no pointless 403s, and no cards for screens they cannot open.
+  const viewFlags = ['stores', 'taxRates', 'products', 'categories', 'suppliers', 'customers'].map((m) => can(`${m}.view`)).concat(can('users.view'));
+  const viewKey = viewFlags.join(',');
 
   const load = useCallback(async () => {
     setIsLoading(true);
     const [stores, taxRates, products, categories, suppliers, customers, users, audit] = await Promise.allSettled([
-      storeApi.getAll({ limit: 1 }),
-      taxRateApi.getAll({ limit: 1 }),
-      productApi.getAll({ limit: 1 }),
-      categoryApi.getTree(),
-      supplierApi.getAll({ limit: 1 }),
-      customerApi.getAll({ limit: 1 }),
-      userApi.getAll({ limit: 1 }),
+      viewFlags[0] ? storeApi.getAll({ limit: 1 }) : denied(),
+      viewFlags[1] ? taxRateApi.getAll({ limit: 1 }) : denied(),
+      viewFlags[2] ? productApi.getAll({ limit: 1 }) : denied(),
+      viewFlags[3] ? categoryApi.getTree() : denied(),
+      viewFlags[4] ? supplierApi.getAll({ limit: 1 }) : denied(),
+      viewFlags[5] ? customerApi.getAll({ limit: 1 }) : denied(),
+      viewFlags[6] ? accessApi.listUsers({ limit: 1 }) : denied(),
       canViewAudit ? auditApi.getRecent(8) : Promise.reject(new Error('no audit access')),
     ]);
 
@@ -82,7 +86,7 @@ export default function DashboardPage() {
       categories: settled(categories, (r) => (r.data ? countTree(r.data.categories) : undefined)),
       suppliers: settled(suppliers, (r) => r.data?.pagination.total),
       customers: settled(customers, (r) => r.data?.pagination.total),
-      users: settled(users, (r) => r.data?.pagination?.total ?? r.data?.users.length),
+      users: settled(users, (r) => r.data?.pagination?.total),
     });
 
     if (audit.status === 'fulfilled') {
@@ -93,19 +97,22 @@ export default function DashboardPage() {
       setActivityFailed(true);
     }
     setIsLoading(false);
-  }, [canViewAudit]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canViewAudit, viewKey]);
 
   useEffect(() => { load(); }, [load]);
 
-  const tiles: Array<{ label: string; value: number | null; href: string; icon: LucideIcon; color: keyof typeof colorClasses }> = [
+  const allTiles: Array<{ label: string; value: number | null; href: string; icon: LucideIcon; color: keyof typeof colorClasses }> = [
     { label: 'Products', value: counts.products, href: '/products', icon: Package, color: 'primary' },
     { label: 'Customers', value: counts.customers, href: '/customers', icon: UserRound, color: 'accent' },
     { label: 'Suppliers', value: counts.suppliers, href: '/suppliers', icon: Truck, color: 'success' },
     { label: 'Categories', value: counts.categories, href: '/categories', icon: FolderTree, color: 'info' },
   ];
 
+  const tiles = allTiles.filter((t) => canAccess(t.href));
+
   // Setup guidance mirrors the recommended build order: store → tax → categories → suppliers → products → customers.
-  const setupSteps = [
+  const allSetupSteps = [
     { label: 'Create a store', done: (counts.stores ?? 0) > 0, known: counts.stores !== null, href: '/stores' },
     { label: 'Add a tax rate', done: (counts.taxRates ?? 0) > 0, known: counts.taxRates !== null, href: '/tax-rates' },
     { label: 'Set up categories', done: (counts.categories ?? 0) > 0, known: counts.categories !== null, href: '/categories' },
@@ -113,15 +120,18 @@ export default function DashboardPage() {
     { label: 'Add products', done: (counts.products ?? 0) > 0, known: counts.products !== null, href: '/products' },
     { label: 'Register customers', done: (counts.customers ?? 0) > 0, known: counts.customers !== null, href: '/customers' },
   ];
+  const setupSteps = allSetupSteps.filter((st) => canAccess(st.href));
   const doneCount = setupSteps.filter((s) => s.done).length;
   const nextStep = setupSteps.find((s) => s.known && !s.done);
 
-  const quickActions: Array<{ label: string; href: string; icon: LucideIcon }> = [
+  const allQuickActions: Array<{ label: string; href: string; icon: LucideIcon }> = [
     { label: 'Add product', href: '/products', icon: Package },
     { label: 'Add customer', href: '/customers', icon: UserRound },
     { label: 'Manage categories', href: '/categories', icon: FolderTree },
     { label: 'Add supplier', href: '/suppliers', icon: Truck },
   ];
+
+  const quickActions = allQuickActions.filter((q) => canAccess(q.href));
 
   return (
     <div className="space-y-8">
@@ -176,7 +186,7 @@ export default function DashboardPage() {
           { label: 'Stores', value: counts.stores, href: '/stores', icon: Store },
           { label: 'Tax rates', value: counts.taxRates, href: '/tax-rates', icon: Receipt },
           { label: 'Team members', value: counts.users, href: '/users', icon: Users },
-        ].map((m) => {
+        ].filter((m) => canAccess(m.href)).map((m) => {
           const Icon = m.icon;
           return (
             <Link key={m.label} href={m.href} className="flex items-center gap-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-4 py-3 hover:border-primary-500/50 transition-colors">

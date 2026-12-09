@@ -9,7 +9,10 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { TableSkeleton } from '@/components/ui/Loading';
+import { useCanManage } from '@/hooks/useCanManage';
+import { ReadOnlyNotice } from '@/components/ui/ReadOnlyNotice';
 import { Modal } from '@/components/ui/Modal';
+import { ImageUpload } from '@/components/ui/ImageUpload';
 import { storeApi } from '@/lib/api/stores';
 import { taxRateApi } from '@/lib/api/taxRates';
 import { getErrorMessage } from '@/lib/api/index';
@@ -107,6 +110,10 @@ export default function StoresPage() {
   const [stores, setStores] = useState<StoreListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [logoBusy, setLogoBusy] = useState(false);
+  const canCreate = useCanManage('stores.create');
+  const canUpdate = useCanManage('stores.update');
+  const canDelete = useCanManage('stores.delete');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState<CreateStoreData>(initialFormData);
@@ -302,13 +309,17 @@ export default function StoresPage() {
           </p>
         </div>
 
-        <Button
-          leftIcon={<Plus className="h-4 w-4" />}
-          onClick={() => setShowCreateModal(true)}
-        >
-          Create Store
-        </Button>
+        {canCreate && (
+          <Button
+            leftIcon={<Plus className="h-4 w-4" />}
+            onClick={() => setShowCreateModal(true)}
+          >
+            Create Store
+          </Button>
+        )}
       </div>
+
+      {!canCreate && !canUpdate && !canDelete && <ReadOnlyNotice what="stores" />}
 
       {/* Filters */}
       <Card>
@@ -346,7 +357,7 @@ export default function StoresPage() {
                   ? 'Try adjusting your search query'
                   : 'Create your first store to get started'}
               </p>
-              {!searchQuery && (
+              {!searchQuery && canCreate && (
                 <Button
                   className="mt-4"
                   leftIcon={<Plus className="h-4 w-4" />}
@@ -503,7 +514,7 @@ export default function StoresPage() {
                                   <Package className="h-4 w-4" />
                                   Inventory
                                 </Link>
-                                <button
+                                {canUpdate && (<button
                                   type="button"
                                   onClick={() => handleOpenAssignModal(store.id)}
                                   className="w-full px-4 py-2.5 text-left text-sm text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 flex items-center gap-2"
@@ -511,8 +522,8 @@ export default function StoresPage() {
                                 >
                                   <Receipt className="h-4 w-4" />
                                   Assign Tax Rate
-                                </button>
-                                {!store.isDefault && (
+                                </button>)}
+                                {canUpdate && !store.isDefault && (
                                   <button
                                     type="button"
                                     onClick={() => handleSetDefault(store.id)}
@@ -523,7 +534,7 @@ export default function StoresPage() {
                                     Set as Default
                                   </button>
                                 )}
-                                <div className="h-px bg-neutral-100 dark:bg-neutral-700 mx-2 my-1" />
+                                {canDelete && (<><div className="h-px bg-neutral-100 dark:bg-neutral-700 mx-2 my-1" />
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteStore(store.id)}
@@ -532,7 +543,7 @@ export default function StoresPage() {
                                 >
                                   <Trash2 className="h-4 w-4" />
                                   Delete Store
-                                </button>
+                                </button></>)}
                               </div>
                             </>
                           )}
@@ -572,7 +583,7 @@ export default function StoresPage() {
             >
               Cancel
             </Button>
-            <Button type="submit" form="create-store-form" isLoading={isSubmitting}>
+            <Button type="submit" form="create-store-form" isLoading={isSubmitting} disabled={logoBusy}>
               Create Store
             </Button>
           </>
@@ -844,7 +855,14 @@ export default function StoresPage() {
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Input label="Website" name="website" value={formData.website} onChange={handleFormChange} error={formErrors.website} placeholder="https://store.example.com" leftIcon={<Globe className="h-5 w-5" />} />
-              <Input label="Logo URL" name="logoUrl" value={formData.logoUrl} onChange={handleFormChange} error={formErrors.logoUrl} placeholder="https://example.com/logo.png" />
+              <ImageUpload
+                label="Store logo"
+                kind="stores"
+                value={formData.logoUrl}
+                onChange={(url) => setFormData((prev) => ({ ...prev, logoUrl: url ?? '' }))}
+                onBusyChange={setLogoBusy}
+                error={formErrors.logoUrl}
+              />
             </div>
           </div>
 

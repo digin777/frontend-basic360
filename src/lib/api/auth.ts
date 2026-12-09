@@ -134,8 +134,8 @@ export const authApi = {
     return apiClient.post<void>('/api/v1/auth/reset-password', { token, password, confirmPassword });
   },
 
-  changePassword: async (data: ChangePasswordData): Promise<ApiResponse<void>> => {
-    return apiClient.post<void>('/api/v1/auth/change-password', {
+  changePassword: async (data: ChangePasswordData): Promise<ApiResponse<{ token?: string }>> => {
+    return apiClient.post<{ token?: string }>('/api/v1/auth/change-password', {
       currentPassword: data.currentPassword,
       newPassword: data.newPassword,
     });

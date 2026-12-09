@@ -110,6 +110,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           isTwoFactorEnabled: user.isTwoFactorEnabled,
           tenantId: user.tenantId,
           isTenantOwner: user.isTenantOwner,
+          avatarUrl: user.avatarUrl ?? null,
           accessToken: token,
           roles,
         };

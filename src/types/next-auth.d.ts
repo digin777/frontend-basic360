@@ -14,6 +14,7 @@ declare module 'next-auth' {
     isTwoFactorEnabled: boolean;
     tenantId?: string;
     isTenantOwner?: boolean;
+    avatarUrl?: string | null;
     accessToken: string;
     roles: string[];
   }
@@ -40,5 +41,6 @@ declare module 'next-auth/jwt' {
     isTwoFactorEnabled: boolean;
     tenantId?: string;
     isTenantOwner?: boolean;
+    avatarUrl?: string | null;
   }
 }

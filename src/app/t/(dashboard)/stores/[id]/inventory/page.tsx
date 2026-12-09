@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { TableSkeleton } from '@/components/ui/Loading';
 import { Modal } from '@/components/ui/Modal';
+import { useCanManage } from '@/hooks/useCanManage';
+import { ReadOnlyNotice } from '@/components/ui/ReadOnlyNotice';
 import { inventoryApi, getStockStatus } from '@/lib/api/inventory';
 import { inventoryLevelApi } from '@/lib/api/inventoryLevels';
 import { productApi } from '@/lib/api/products';
@@ -63,6 +65,9 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
   // Add batch modal
+  const canAdd = useCanManage('inventory.create');
+  const canEdit = useCanManage('inventory.update');
+  const canRemove = useCanManage('inventory.delete');
   const [showAddModal, setShowAddModal] = useState(false);
   // Only products priced in the store's currency can be stocked here.
   const storeCurrency = useStoreCurrency();
@@ -264,10 +269,13 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
             Batch-level stock via inventory levels — FEFO applies on POS sales
           </p>
         </div>
-        <Button leftIcon={<Plus className="h-4 w-4" />} onClick={handleOpenAddModal}>
-          Add Batch
-        </Button>
+        {canAdd && (
+          <Button leftIcon={<Plus className="h-4 w-4" />} onClick={handleOpenAddModal}>
+            Add Batch
+          </Button>
+        )}
       </div>
+      {!canAdd && !canEdit && !canRemove && <ReadOnlyNotice what="inventory" />}
 
       {!isLoading && items.length > 0 && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -318,7 +326,7 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
               <p className="mt-1 text-neutral-500">
                 Add a batch to start tracking stock for this store
               </p>
-              {!searchQuery && (
+              {!searchQuery && canAdd && (
                 <Button className="mt-4" leftIcon={<Plus className="h-4 w-4" />} onClick={handleOpenAddModal}>
                   Add Batch
                 </Button>
@@ -511,7 +519,7 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
         description={`Total available: ${batchProduct?.quantity ?? 0} units across ${batchProduct?.batchCount ?? 0} batch(es)`}
         size="lg"
         footer={
-          batchProduct ? (
+          batchProduct && canAdd ? (
             <Button
               variant="outline"
               leftIcon={<Plus className="h-4 w-4" />}
@@ -564,9 +572,12 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
                     <td className="py-3 pr-4 font-semibold">{batch.quantityAvailable}</td>
                     <td className="py-3 text-right">
                       <div className="flex justify-end gap-1">
+                        {canEdit && (
                         <Button size="sm" variant="ghost" leftIcon={<Pencil className="h-3.5 w-3.5" />} onClick={() => handleOpenAdjustBatch(batch)}>
                           Edit
                         </Button>
+                        )}
+                        {canRemove && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -577,6 +588,7 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
                         >
                           Remove
                         </Button>
+                        )}
                       </div>
                     </td>
                   </tr>

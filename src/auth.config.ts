@@ -21,7 +21,14 @@ export const authConfig = {
       return true;
     },
 
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
+      // After the person changes their password the server hands back a fresh token (all older ones stop working).
+      if (trigger === 'update' && session) {
+        const patch = session as { accessToken?: unknown; avatarUrl?: unknown };
+        if (typeof patch.accessToken === 'string') token.accessToken = patch.accessToken;
+        // The profile picture changed (set, replaced or removed): reflect it everywhere without signing in again.
+        if (typeof patch.avatarUrl === 'string' || patch.avatarUrl === null) token.avatarUrl = patch.avatarUrl;
+      }
       if (user) {
         token.accessToken = user.accessToken;
         token.roles = user.roles;
@@ -36,6 +43,7 @@ export const authConfig = {
         token.isTwoFactorEnabled = user.isTwoFactorEnabled;
         token.tenantId = user.tenantId;
         token.isTenantOwner = user.isTenantOwner;
+        token.avatarUrl = user.avatarUrl ?? null;
       }
       return token;
     },
@@ -56,6 +64,7 @@ export const authConfig = {
         isTwoFactorEnabled: token.isTwoFactorEnabled,
         tenantId: token.tenantId,
         isTenantOwner: token.isTenantOwner,
+        avatarUrl: token.avatarUrl ?? null,
         accessToken: token.accessToken,
         roles: token.roles,
       };

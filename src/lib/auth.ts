@@ -17,8 +17,10 @@ export const updateProfile = async (data: UpdateProfileData): Promise<User> => {
   return response.data!.user;
 };
 
-export const changePassword = async (data: ChangePasswordData): Promise<void> => {
-  await apiClient.post('/api/v1/auth/change-password', data);
+/** Returns the fresh sign-in token (changing the password revokes every older token, including this session's). */
+export const changePassword = async (data: ChangePasswordData): Promise<string | undefined> => {
+  const response = await apiClient.post<{ token?: string }>('/api/v1/auth/change-password', data);
+  return response.data?.token;
 };
 
 export const getUserRoles = async (): Promise<Role[]> => {

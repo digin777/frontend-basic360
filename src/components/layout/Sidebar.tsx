@@ -62,7 +62,9 @@ export const Sidebar = ({
   onToggleCollapse,
 }: SidebarProps) => {
   const pathname = usePathname();
-  const { can } = usePermissions();
+  const { canAccess } = usePermissions();
+  // A link shows exactly when its screen opens (same policy as the route guard); empty sections disappear.
+  const visible = (items: NavItem[]) => items.filter((i) => canAccess(i.href));
 
   const isActive = (href: string) => {
     if (href === '/dashboard') {
@@ -283,9 +285,9 @@ export const Sidebar = ({
             collapsed ? 'p-4 lg:p-2 lg:py-3' : 'p-4'
           )}
         >
-          <NavSection items={mainNavItems} />
-          <NavSection title="Catalog" items={catalogNavItems} />
-          <NavSection title="Administration" items={administrationNavItems.filter((i) => !i.permission || can(i.permission))} />
+          {visible(mainNavItems).length > 0 && <NavSection items={visible(mainNavItems)} />}
+          {visible(catalogNavItems).length > 0 && <NavSection title="Catalog" items={visible(catalogNavItems)} />}
+          {visible(administrationNavItems).length > 0 && <NavSection title="Administration" items={visible(administrationNavItems)} />}
         </nav>
 
       </aside>
