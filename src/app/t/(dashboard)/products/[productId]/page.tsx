@@ -1,5 +1,8 @@
 'use client';
 
+import { formatMoney } from '@/lib/currency';
+import { useBaseCurrency } from '@/hooks/useBaseCurrency';
+import { useCatalogLookups } from '@/hooks/useCatalogLookups';
 import { useState, useEffect, use } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -36,7 +39,6 @@ const PRODUCT_TYPES = [
 ];
 
 const WEIGHT_UNITS = ['kg', 'lb', 'oz', 'g'] as const;
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR'];
 const UNIT_OF_MEASURES = [
   'unit', 'piece', 'kg', 'g', 'lb', 'oz', 'liter', 'ml', 'box', 'pack', 'dozen',
 ];
@@ -51,6 +53,8 @@ export default function ProductDetailPage({
   const searchParams = useSearchParams();
 
   const { success, error: showError } = useToast();
+  const baseCurrency = useBaseCurrency();
+  const { categoryOptions, categoryPathById, suppliers: supplierOptions, taxRates } = useCatalogLookups();
   const [product, setProduct] = useState<Product | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showEditModal, setShowEditModal] = useState(searchParams.get('edit') === 'true');
@@ -73,8 +77,9 @@ export default function ProductDetailPage({
           sku: p.sku ?? '',
           barcode: p.barcode ?? '',
           brand: p.brand ?? '',
+          categoryId: p.categoryId ?? '',
+          supplierId: p.supplierId ?? '',
           productType: (p.productType as 'physical' | 'digital' | 'service') ?? 'physical',
-          currency: p.currency ?? 'USD',
           sellingPrice: parseFloat(p.sellingPrice),
           costPrice: parseFloat(p.costPrice),
           compareAtPrice: p.compareAtPrice ? parseFloat(p.compareAtPrice) : undefined,
@@ -88,6 +93,7 @@ export default function ProductDetailPage({
           trackInventory: p.trackInventory,
           allowBackorder: p.allowBackorder,
           taxable: p.taxable,
+          taxRateId: p.taxRateId ?? '',
           isActive: p.isActive,
           isFeatured: p.isFeatured,
           imageUrl: p.imageUrl ?? '',
@@ -147,6 +153,10 @@ export default function ProductDetailPage({
           (payload as Record<string, unknown>)[key] = val;
         }
       }
+      // Empty strings are dropped above, but an emptied category/supplier means "remove the link".
+      for (const key of ['categoryId', 'supplierId', 'taxRateId'] as const) {
+        if (!editData[key]) payload[key] = null;
+      }
       await productApi.update(productId, payload as UpdateProductData);
       success('Product updated', 'Changes saved successfully');
       setShowEditModal(false);
@@ -187,13 +197,7 @@ export default function ProductDetailPage({
       ? (((sellingPrice - costPrice) / sellingPrice) * 100).toFixed(1)
       : '0';
 
-  const formatPrice = (price: string | null): string => {
-    if (!price) return '—';
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: product.currency ?? 'USD',
-    }).format(parseFloat(price));
-  };
+  const formatPrice = (price: string | null): string => formatMoney(price, product.currency);
 
   const InfoRow = ({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) => (
     <div className="flex items-start justify-between py-3 border-b border-neutral-100 dark:border-neutral-800 last:border-0">
@@ -270,6 +274,8 @@ export default function ProductDetailPage({
               <InfoRow label="UPC" value={product.upc} mono />
               <InfoRow label="EAN" value={product.ean} mono />
               <InfoRow label="Brand" value={product.brand} />
+              <InfoRow label="Category" value={product.categoryId ? categoryPathById.get(product.categoryId) ?? '—' : null} />
+              <InfoRow label="Supplier" value={product.supplierId ? supplierOptions.find((sp) => sp.id === product.supplierId)?.name ?? '—' : null} />
               <InfoRow
                 label="Product Type"
                 value={
@@ -327,11 +333,21 @@ export default function ProductDetailPage({
                 </div>
                 <p className="mt-1.5 text-xs text-neutral-400">
                   Gross profit:{' '}
-                  {new Intl.NumberFormat('en-US', { style: 'currency', currency: product.currency ?? 'USD' }).format(sellingPrice - costPrice)}
+                  {formatMoney(sellingPrice - costPrice, product.currency)}
                 </p>
               </div>
               <InfoRow label="Taxable" value={product.taxable ? <CheckCircle2 className="h-4 w-4 text-success-500" /> : <XCircle className="h-4 w-4 text-neutral-400" />} />
-              <InfoRow label="Currency" value={product.currency} />
+              <InfoRow
+                label="Tax rate"
+                value={
+                  !product.taxable
+                    ? 'None (not taxable)'
+                    : product.taxRateId
+                      ? (() => { const t = taxRates.find((x) => x.id === product.taxRateId); return t ? `${t.name} (${t.ratePercent}%)` : 'Custom rate'; })()
+                      : 'Inherited: category rate, else the store rate'
+                }
+              />
+              <InfoRow label="Price currency" value={product.currency} />
             </CardContent>
           </Card>
         </div>
@@ -451,6 +467,22 @@ export default function ProductDetailPage({
                 <Input name="brand" value={editData.brand ?? ''} onChange={handleEditChange} placeholder="Brand" />
               </div>
               <div>
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Category</label>
+                <select name="categoryId" value={editData.categoryId ?? ''} onChange={handleEditChange} className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all">
+                  <option value="">No category</option>
+                  {categoryOptions.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  {editData.categoryId && !categoryOptions.some((c) => c.id === editData.categoryId) && <option value={editData.categoryId}>(current — inactive)</option>}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Supplier</label>
+                <select name="supplierId" value={editData.supplierId ?? ''} onChange={handleEditChange} className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all">
+                  <option value="">No supplier</option>
+                  {supplierOptions.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+                  {editData.supplierId && !supplierOptions.some((sp) => sp.id === editData.supplierId) && <option value={editData.supplierId}>(current — inactive)</option>}
+                </select>
+              </div>
+              <div>
                 <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Product Type</label>
                 <select name="productType" value={editData.productType ?? 'physical'} onChange={handleEditChange} className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all">
                   {PRODUCT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -484,6 +516,16 @@ export default function ProductDetailPage({
                   ))}
                 </div>
               </div>
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Tax rate</label>
+                <select name="taxRateId" value={editData.taxRateId ?? ''} onChange={handleEditChange} disabled={editData.taxable === false} className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all disabled:opacity-60">
+                  <option value="">Use the category&apos;s rate, else the store&apos;s</option>
+                  {taxRates.filter((t) => t.isActive || t.id === editData.taxRateId).map((t) => <option key={t.id} value={t.id}>{t.name} ({t.ratePercent}%){t.isActive ? '' : ' — inactive'}</option>)}
+                </select>
+                <p className="mt-1 text-xs text-neutral-500">
+                  {editData.taxable === false ? 'Not taxable: no tax is charged on this product.' : 'Only pick one if this product is taxed differently from its category.'}
+                </p>
+              </div>
             </div>
           )}
 
@@ -491,9 +533,7 @@ export default function ProductDetailPage({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Currency</label>
-                <select name="currency" value={editData.currency ?? 'USD'} onChange={handleEditChange} className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all">
-                  {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                <Input value={product.currency ?? baseCurrency} disabled readOnly aria-label="Currency" />
               </div>
               <div />
               <div>

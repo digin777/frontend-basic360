@@ -1,5 +1,11 @@
 'use client';
 
+import { formatMoney } from '@/lib/currency';
+import { useBaseCurrency } from '@/hooks/useBaseCurrency';
+import { Select } from '@/components/ui/Select';
+import { Pagination } from '@/components/ui/Pagination';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import type { PaginationMeta } from '@/lib/api/pagination';
 import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -8,6 +14,7 @@ import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { TableSkeleton } from '@/components/ui/Loading';
 import { Modal } from '@/components/ui/Modal';
+import { useCatalogLookups } from '@/hooks/useCatalogLookups';
 import { productApi } from '@/lib/api/products';
 import { getErrorMessage } from '@/lib/api/index';
 import { formatRelativeTime } from '@/lib/utils';
@@ -35,7 +42,6 @@ const PRODUCT_TYPES = [
 
 const WEIGHT_UNITS = ['kg', 'lb', 'oz', 'g'] as const;
 
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR'];
 
 const UNIT_OF_MEASURES = [
   'unit', 'piece', 'kg', 'g', 'lb', 'oz', 'liter', 'ml', 'box', 'pack', 'dozen',
@@ -49,7 +55,6 @@ const initialFormData: CreateProductData = {
   barcode: '',
   brand: '',
   productType: 'physical',
-  currency: 'USD',
   sellingPrice: 0,
   costPrice: 0,
   compareAtPrice: undefined,
@@ -68,10 +73,17 @@ const initialFormData: CreateProductData = {
 
 export default function ProductsPage() {
   const { success, error: showError } = useToast();
+  const baseCurrency = useBaseCurrency();
+  const { categoryOptions, categoryPathById, suppliers: supplierOptions, taxRates } = useCatalogLookups();
 
   const [products, setProducts] = useState<ProductListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebouncedValue(searchQuery);
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [supplierFilter, setSupplierFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<PaginationMeta>();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState<CreateProductData>(initialFormData);
@@ -84,30 +96,32 @@ export default function ProductsPage() {
   const fetchProducts = useCallback(async () => {
     setIsLoading(true);
     try {
-      const response = await productApi.getAll({ limit: 100 });
-      if (response.data?.data) {
-        setProducts(response.data.data);
-      }
+      const response = await productApi.getAll({
+        page,
+        limit: 20,
+        search: debouncedSearch || undefined,
+        categoryId: categoryFilter || undefined,
+        supplierId: supplierFilter || undefined,
+      });
+      setProducts(response.data?.data ?? []);
+      setPagination(response.data?.pagination);
     } catch (err) {
       showError('Failed to load products', getErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
-  }, [showError]);
+  }, [page, debouncedSearch, categoryFilter, supplierFilter, showError]);
 
   useEffect(() => {
     fetchProducts();
   }, [fetchProducts]);
 
-  const filteredProducts = products.filter((p) => {
-    const query = searchQuery.toLowerCase();
-    return (
-      p.name.toLowerCase().includes(query) ||
-      p.sku?.toLowerCase().includes(query) ||
-      p.barcode?.toLowerCase().includes(query) ||
-      p.brand?.toLowerCase().includes(query)
-    );
-  });
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, categoryFilter, supplierFilter]);
+
+  // Search/filter run on the server so results aren't limited to the first page.
+  const filteredProducts = products;
 
   const handleFormChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
@@ -194,12 +208,7 @@ export default function ProductsPage() {
     return map[type ?? ''] ?? 'secondary';
   };
 
-  const formatPrice = (price: string, currency: string | null): string => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency ?? 'USD',
-    }).format(parseFloat(price));
-  };
+  const formatPrice = (price: string, currency: string | null): string => formatMoney(price, currency);
 
   const getStockBadgeVariant = (
     stock: number,
@@ -253,13 +262,28 @@ export default function ProductsPage() {
       {/* Search */}
       <Card>
         <CardContent>
-          <div className="flex-1">
-            <Input
-              placeholder="Search by name, SKU, barcode or brand..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              leftIcon={<Search className="h-5 w-5" />}
-            />
+          <div className="flex flex-col md:flex-row gap-3">
+            <div className="flex-1">
+              <Input
+                placeholder="Search by name, SKU, barcode or brand..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                leftIcon={<Search className="h-5 w-5" />}
+                aria-label="Search products"
+              />
+            </div>
+            <div className="md:w-52">
+              <Select aria-label="Filter by category" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+                <option value="">All categories</option>
+                {categoryOptions.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </Select>
+            </div>
+            <div className="md:w-52">
+              <Select aria-label="Filter by supplier" value={supplierFilter} onChange={(e) => setSupplierFilter(e.target.value)}>
+                <option value="">All suppliers</option>
+                {supplierOptions.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+              </Select>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -280,11 +304,11 @@ export default function ProductsPage() {
                 No products found
               </h3>
               <p className="mt-1 text-neutral-500">
-                {searchQuery
-                  ? 'Try adjusting your search query'
+                {searchQuery || categoryFilter || supplierFilter
+                  ? 'Try adjusting your search or filters'
                   : 'Add your first product to get started'}
               </p>
-              {!searchQuery && (
+              {!searchQuery && !categoryFilter && !supplierFilter && (
                 <Button
                   className="mt-4"
                   leftIcon={<Plus className="h-4 w-4" />}
@@ -358,6 +382,9 @@ export default function ProductsPage() {
                             )}
                             {product.brand && (
                               <p className="text-xs text-neutral-400">{product.brand}</p>
+                            )}
+                            {product.categoryId && categoryPathById.get(product.categoryId) && (
+                              <p className="text-xs text-primary-500">{categoryPathById.get(product.categoryId)}</p>
                             )}
                           </div>
                         </div>
@@ -481,6 +508,7 @@ export default function ProductsPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination pagination={pagination} onPageChange={setPage} />
             </div>
           )}
         </CardContent>
@@ -580,6 +608,38 @@ export default function ProductsPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
+                    Category
+                  </label>
+                  <select
+                    name="categoryId"
+                    value={formData.categoryId ?? ''}
+                    onChange={handleFormChange}
+                    className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all"
+                  >
+                    <option value="">No category</option>
+                    {categoryOptions.map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
+                    Supplier
+                  </label>
+                  <select
+                    name="supplierId"
+                    value={formData.supplierId ?? ''}
+                    onChange={handleFormChange}
+                    className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all"
+                  >
+                    <option value="">No supplier</option>
+                    {supplierOptions.map((sp) => (
+                      <option key={sp.id} value={sp.id}>{sp.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                     Product Type
                   </label>
                   <select
@@ -669,6 +729,26 @@ export default function ProductsPage() {
                     ))}
                   </div>
                 </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Tax rate</label>
+                  <select
+                    name="taxRateId"
+                    value={formData.taxRateId ?? ''}
+                    onChange={handleFormChange}
+                    disabled={formData.taxable === false}
+                    className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all disabled:opacity-60"
+                  >
+                    <option value="">Use the category&apos;s rate, else the store&apos;s</option>
+                    {taxRates.filter((t) => t.isActive).map((t) => (
+                      <option key={t.id} value={t.id}>{t.name} ({t.ratePercent}%)</option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    {formData.taxable === false
+                      ? 'Not taxable: no tax is charged on this product.'
+                      : 'Only pick one if this product is taxed differently from its category (e.g. a 5% item in an 18% category).'}
+                  </p>
+                </div>
               </div>
             </div>
           )}
@@ -680,16 +760,7 @@ export default function ProductsPage() {
                   <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
                     Currency
                   </label>
-                  <select
-                    name="currency"
-                    value={formData.currency ?? 'USD'}
-                    onChange={handleFormChange}
-                    className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all"
-                  >
-                    {CURRENCIES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
+                  <Input value={baseCurrency} disabled readOnly aria-label="Company currency" helperText="Set once for the company. Each store sets its own selling price in its currency." />
                 </div>
                 <div />
                 <div>
@@ -766,10 +837,7 @@ export default function ProductsPage() {
                       <div>
                         <span className="text-neutral-500">Gross Profit:</span>{' '}
                         <span className="font-semibold text-neutral-900 dark:text-white">
-                          {new Intl.NumberFormat('en-US', {
-                            style: 'currency',
-                            currency: formData.currency ?? 'USD',
-                          }).format((formData.sellingPrice ?? 0) - (formData.costPrice ?? 0))}
+                          {formatMoney((formData.sellingPrice ?? 0) - (formData.costPrice ?? 0), baseCurrency)}
                         </span>
                       </div>
                       <div>

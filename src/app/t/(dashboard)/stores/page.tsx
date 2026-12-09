@@ -1,5 +1,6 @@
 'use client';
 
+import { CURRENCIES } from '@/lib/currency';
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
@@ -46,10 +47,6 @@ const STORE_TYPES = [
   { value: 'franchise', label: 'Franchise' },
 ];
 
-const CURRENCIES = [
-  'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'CNY', 'INR', 'BRL', 'MXN',
-  'CHF', 'SEK', 'NOK', 'DKK', 'NZD', 'SGD', 'HKD', 'KRW', 'ZAR', 'AED',
-];
 
 const TIMEZONES = [
   'UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
@@ -208,7 +205,7 @@ export default function StoresPage() {
           payload[key] = val;
         }
       }
-      await storeApi.create(payload as CreateStoreData);
+      await storeApi.create(payload as unknown as CreateStoreData);
       success('Store created', 'The store has been created successfully');
       setShowCreateModal(false);
       setFormData(initialFormData);

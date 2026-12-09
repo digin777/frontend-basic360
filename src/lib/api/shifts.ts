@@ -1,0 +1,55 @@
+import { apiClient } from './index';
+import { buildQuery, type PaginationMeta } from './pagination';
+import type { ApiResponse } from '@/types';
+
+export interface ShiftRow {
+  id: string;
+  shiftNumber: string;
+  cashierName: string | null;
+  registerId: string | null;
+  status: string;
+  clockInTime: string | null;
+  clockOutTime: string | null;
+  transactionCount: number | null;
+  totalSalesInCents: number | null;
+}
+
+export interface DrawerRow {
+  id: string;
+  sessionNumber: string;
+  cashierName: string | null;
+  registerId: string;
+  currency: string;
+  status: 'open' | 'closed' | 'reconciled' | string;
+  openedAt: string;
+  closedAt: string | null;
+  openingFloat: string;
+  expectedCash: string | null;
+  actualCash: string | null;
+  cashVariance: string | null;
+  varianceExplanation: string | null;
+  closingNotes: string | null;
+  reviewNotes: string | null;
+  transactionCount: number | null;
+}
+
+export interface Paged<T> {
+  data: T[];
+  pagination: PaginationMeta;
+}
+
+const base = (storeId: string) => `/api/v1/stores/${storeId}`;
+
+export const shiftApi = {
+  listShifts: (storeId: string, params?: { page?: number; limit?: number; status?: string }): Promise<ApiResponse<Paged<ShiftRow>>> =>
+    apiClient.get(`${base(storeId)}/shifts${buildQuery({ ...params })}`),
+
+  listDrawers: (storeId: string, params?: { page?: number; limit?: number; status?: string }): Promise<ApiResponse<Paged<DrawerRow>>> =>
+    apiClient.get(`${base(storeId)}/cash-drawer${buildQuery({ ...params })}`),
+
+  clockOut: (storeId: string, shiftId: string): Promise<ApiResponse<unknown>> =>
+    apiClient.post(`${base(storeId)}/shifts/${shiftId}/clock-out`, {}),
+
+  reviewDrawer: (storeId: string, id: string, notes?: string): Promise<ApiResponse<unknown>> =>
+    apiClient.post(`${base(storeId)}/cash-drawer/${id}/review`, { notes }),
+};

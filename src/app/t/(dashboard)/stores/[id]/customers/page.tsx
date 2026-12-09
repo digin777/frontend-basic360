@@ -1,16 +1,18 @@
-import React from 'react';
+'use client';
 
-const CustomersPage = ({ params }: { params: { id: string } }) => {
+import { use } from 'react';
+import { useStoreCurrency } from '@/context/StoreContext';
+import { CustomersManager } from '@/components/customers/CustomersManager';
+
+export default function StoreCustomersPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const currency = useStoreCurrency();
   return (
-    <div>
-      <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">
-        Customers
-      </h1>
-      <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-        Manage customer records and interactions.
-      </p>
-    </div>
+    <CustomersManager
+      storeId={id}
+      currency={currency}
+      title="Store Customers"
+      description="Customers registered at this store"
+    />
   );
-};
-
-export default CustomersPage;
+}

@@ -22,6 +22,7 @@ export interface ProductQueryParams {
   categoryId?: string;
   supplierId?: string;
   brand?: string;
+  currency?: string;
 }
 
 export const productApi = {
@@ -35,6 +36,7 @@ export const productApi = {
     if (params?.categoryId) queryParams.set('categoryId', params.categoryId);
     if (params?.supplierId) queryParams.set('supplierId', params.supplierId);
     if (params?.brand) queryParams.set('brand', params.brand);
+    if (params?.currency) queryParams.set('currency', params.currency);
 
     const queryString = queryParams.toString();
     const endpoint = queryString ? `/api/v1/products?${queryString}` : '/api/v1/products';

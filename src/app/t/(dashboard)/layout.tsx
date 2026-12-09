@@ -6,6 +6,17 @@ import { useAuth } from '@/context/AuthContext';
 import { Navbar } from '@/components/layout/Navbar';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { LoadingPage } from '@/components/ui/Loading';
+import { tenantApi } from '@/lib/api/tenants';
+import type { Tenant } from '@/lib/api/tenants';
+
+const planLabelFor = (t: Tenant | null): string | undefined => {
+  if (!t) return undefined;
+  if (t.subscriptionStatus === 'trial' && t.trialEndsAt) {
+    const days = Math.ceil((new Date(t.trialEndsAt).getTime() - Date.now()) / 86_400_000);
+    return days > 0 ? `Trial · ${days} day${days === 1 ? '' : 's'} left` : 'Trial ended';
+  }
+  return t.subscriptionStatus.charAt(0).toUpperCase() + t.subscriptionStatus.slice(1);
+};
 
 export default function DashboardLayout({
   children,
@@ -16,6 +27,15 @@ export default function DashboardLayout({
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const pathname = usePathname();
+  const [tenant, setTenant] = useState<Tenant | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    tenantApi
+      .getProfile()
+      .then((res) => setTenant(res.data?.tenant ?? null))
+      .catch(() => setTenant(null)); // sidebar falls back to a generic label
+  }, [isAuthenticated]);
 
   // Auto-collapse when entering a store detail page, restore when leaving
   const isStoreDetail = /^\/stores\/[^/]+/.test(pathname);
@@ -48,7 +68,8 @@ export default function DashboardLayout({
       <Sidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
-        tenantName={user?.firstName ? `${user.firstName}'s Org` : 'My Organization'}
+        tenantName={tenant?.name ?? 'My Organization'}
+        planLabel={planLabelFor(tenant)}
         collapsed={isSidebarCollapsed}
         onToggleCollapse={handleCollapseToggle}
       />

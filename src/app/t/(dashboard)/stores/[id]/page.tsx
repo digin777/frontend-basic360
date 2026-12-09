@@ -211,7 +211,6 @@ export default function StorePage({
   const weekdayKeys = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const todayKey = weekdayKeys[new Date().getDay()];
 
-  type DayHours = { open?: string; close?: string; closed?: boolean };
   const hoursByDay = new Map<string, DayHours>();
   if (store.operatingHours) {
     for (const [day, hours] of Object.entries(store.operatingHours)) {

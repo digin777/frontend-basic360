@@ -1,0 +1,311 @@
+'use client';
+
+import { use, useCallback, useEffect, useState } from 'react';
+import { Clock, Wallet } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/Card';
+import { Badge, type BadgeVariant } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
+import { Pagination } from '@/components/ui/Pagination';
+import { Select } from '@/components/ui/Select';
+import { TableSkeleton } from '@/components/ui/Loading';
+import { useToast } from '@/components/ui/Toast';
+import { useCanManage } from '@/hooks/useCanManage';
+import { formatMoney } from '@/lib/currency';
+import { getErrorMessage } from '@/lib/api/index';
+import { shiftApi, type DrawerRow, type ShiftRow } from '@/lib/api/shifts';
+import type { PaginationMeta } from '@/lib/api/pagination';
+
+const PAGE_SIZE = 20;
+const TH = 'px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-neutral-500';
+
+const SHIFT_STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
+  active: { label: 'On shift', variant: 'success' },
+  completed: { label: 'Completed', variant: 'default' },
+};
+const DRAWER_STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
+  open: { label: 'Open', variant: 'success' },
+  closed: { label: 'Needs review', variant: 'warning' },
+  reconciled: { label: 'Reconciled', variant: 'info' },
+};
+
+const dateTime = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : '—';
+
+const duration = (from: string | null, to: string | null) => {
+  if (!from) return '—';
+  const mins = Math.max(0, Math.round(((to ? new Date(to) : new Date()).getTime() - new Date(from).getTime()) / 60000));
+  return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
+};
+
+export default function StoreShiftsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id: storeId } = use(params);
+  const { success, error: showError } = useToast();
+  const canManage = useCanManage();
+
+  const [tab, setTab] = useState<'shifts' | 'drawers'>('drawers');
+  const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+  const [shifts, setShifts] = useState<ShiftRow[]>([]);
+  const [drawers, setDrawers] = useState<DrawerRow[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>();
+  const [reviewing, setReviewing] = useState<DrawerRow | null>(null);
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      if (tab === 'shifts') {
+        const res = await shiftApi.listShifts(storeId, { page, limit: PAGE_SIZE, status: status || undefined });
+        setShifts(res.data?.data ?? []);
+        setPagination(res.data?.pagination);
+      } else {
+        const res = await shiftApi.listDrawers(storeId, { page, limit: PAGE_SIZE, status: status || undefined });
+        setDrawers(res.data?.data ?? []);
+        setPagination(res.data?.pagination);
+      }
+    } catch (err) {
+      showError('Failed to load', getErrorMessage(err));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [storeId, tab, page, status, showError]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const switchTab = (t: 'shifts' | 'drawers') => {
+    setTab(t);
+    setStatus('');
+    setPage(1);
+  };
+
+  const submitReview = async () => {
+    if (!reviewing) return;
+    setBusy(true);
+    try {
+      await shiftApi.reviewDrawer(storeId, reviewing.id, notes.trim() || undefined);
+      success('Drawer reviewed', `${reviewing.sessionNumber} is reconciled`);
+      setReviewing(null);
+      setNotes('');
+      await load();
+    } catch (err) {
+      showError('Review failed', getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const forceClockOut = async (s: ShiftRow) => {
+    setBusy(true);
+    try {
+      await shiftApi.clockOut(storeId, s.id);
+      success('Clocked out', `${s.cashierName ?? 'Cashier'} was clocked out`);
+      await load();
+    } catch (err) {
+      showError('Could not clock out', getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tabBtn = (t: 'shifts' | 'drawers', label: string, Icon: typeof Clock) => (
+    <button
+      type="button"
+      onClick={() => switchTab(t)}
+      className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
+        tab === t
+          ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300'
+          : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+      }`}
+    >
+      <Icon className="h-4 w-4" />
+      {label}
+    </button>
+  );
+
+  const empty = (msg: string) => <div className="p-12 text-center text-sm text-neutral-500">{msg}</div>;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">Shifts &amp; cash drawer</h1>
+        <p className="text-sm text-neutral-500 mt-1">
+          Cashier shifts, drawer counts and variances. {canManage ? 'Review closed drawers to reconcile them.' : 'You can see your own shifts.'}
+        </p>
+      </div>
+
+      <Card>
+        <CardContent>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex gap-2">
+              {tabBtn('drawers', 'Cash drawers', Wallet)}
+              {tabBtn('shifts', 'Shifts', Clock)}
+            </div>
+            <div className="sm:w-48">
+              <Select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+                <option value="">All statuses</option>
+                {tab === 'shifts' ? (
+                  <>
+                    <option value="active">On shift</option>
+                    <option value="completed">Completed</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="open">Open</option>
+                    <option value="closed">Needs review</option>
+                    <option value="reconciled">Reconciled</option>
+                  </>
+                )}
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="p-6"><TableSkeleton rows={5} columns={6} /></div>
+          ) : tab === 'shifts' ? (
+            shifts.length === 0 ? empty('No shifts yet. They appear when cashiers clock in at the POS.') : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-neutral-200 dark:border-neutral-700">
+                      <th className={TH}>Shift</th>
+                      <th className={TH}>Cashier</th>
+                      <th className={`${TH} hidden md:table-cell`}>Clock in</th>
+                      <th className={`${TH} hidden md:table-cell`}>Duration</th>
+                      <th className={TH}>Status</th>
+                      {canManage && <th className={`${TH} text-right`}>Actions</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-700">
+                    {shifts.map((s) => {
+                      const st = SHIFT_STATUS[s.status] ?? { label: s.status, variant: 'default' as BadgeVariant };
+                      return (
+                        <tr key={s.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
+                          <td className="px-6 py-4">
+                            <p className="font-medium text-neutral-900 dark:text-white">{s.shiftNumber}</p>
+                            <p className="text-xs text-neutral-500">{s.registerId ?? 'No register'}</p>
+                          </td>
+                          <td className="px-6 py-4 text-sm text-neutral-700 dark:text-neutral-300">{s.cashierName ?? '—'}</td>
+                          <td className="px-6 py-4 text-sm text-neutral-500 hidden md:table-cell">{dateTime(s.clockInTime)}</td>
+                          <td className="px-6 py-4 text-sm text-neutral-500 hidden md:table-cell">{duration(s.clockInTime, s.clockOutTime)}</td>
+                          <td className="px-6 py-4"><Badge variant={st.variant} size="sm">{st.label}</Badge></td>
+                          {canManage && (
+                            <td className="px-6 py-4 text-right">
+                              {s.status === 'active' && (
+                                <Button variant="outline" size="sm" disabled={busy} onClick={() => forceClockOut(s)}>Clock out</Button>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : drawers.length === 0 ? empty('No cash drawer sessions yet.') : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-neutral-200 dark:border-neutral-700">
+                    <th className={TH}>Session</th>
+                    <th className={TH}>Cashier</th>
+                    <th className={`${TH} hidden md:table-cell`}>Opened</th>
+                    <th className={`${TH} text-right`}>Expected</th>
+                    <th className={`${TH} text-right hidden lg:table-cell`}>Counted</th>
+                    <th className={`${TH} text-right`}>Variance</th>
+                    <th className={TH}>Status</th>
+                    {canManage && <th className={`${TH} text-right`}>Actions</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-200 dark:divide-neutral-700">
+                  {drawers.map((d) => {
+                    const st = DRAWER_STATUS[d.status] ?? { label: d.status, variant: 'default' as BadgeVariant };
+                    const variance = d.cashVariance === null ? null : Number(d.cashVariance);
+                    return (
+                      <tr key={d.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
+                        <td className="px-6 py-4">
+                          <p className="font-medium text-neutral-900 dark:text-white">{d.sessionNumber}</p>
+                          <p className="text-xs text-neutral-500">{d.registerId} · float {formatMoney(d.openingFloat, d.currency)}</p>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-neutral-700 dark:text-neutral-300">{d.cashierName ?? '—'}</td>
+                        <td className="px-6 py-4 text-sm text-neutral-500 hidden md:table-cell">{dateTime(d.openedAt)}</td>
+                        <td className="px-6 py-4 text-right text-sm tabular-nums">{d.expectedCash !== null ? formatMoney(d.expectedCash, d.currency) : '—'}</td>
+                        <td className="px-6 py-4 text-right text-sm tabular-nums hidden lg:table-cell">{d.actualCash !== null ? formatMoney(d.actualCash, d.currency) : '—'}</td>
+                        <td className={`px-6 py-4 text-right text-sm tabular-nums font-medium ${variance === null || variance === 0 ? 'text-neutral-500' : variance < 0 ? 'text-error-600' : 'text-warning-600'}`}>
+                          {variance === null ? '—' : formatMoney(variance, d.currency)}
+                        </td>
+                        <td className="px-6 py-4"><Badge variant={st.variant} size="sm">{st.label}</Badge></td>
+                        {canManage && (
+                          <td className="px-6 py-4 text-right">
+                            {d.status === 'closed' && (
+                              <Button variant="outline" size="sm" onClick={() => { setReviewing(d); setNotes(''); }}>Review</Button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <Pagination pagination={pagination} onPageChange={setPage} />
+        </CardContent>
+      </Card>
+
+      <Modal
+        isOpen={!!reviewing}
+        onClose={() => setReviewing(null)}
+        title="Review cash drawer"
+        description={reviewing ? `${reviewing.sessionNumber} · ${reviewing.cashierName ?? 'Cashier'}` : undefined}
+        footer={
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setReviewing(null)} disabled={busy}>Cancel</Button>
+            <Button onClick={submitReview} disabled={busy}>{busy ? 'Saving…' : 'Mark reconciled'}</Button>
+          </div>
+        }
+      >
+        {reviewing && (
+          <div className="space-y-4 text-sm">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+              <dt className="text-neutral-500">Expected cash</dt>
+              <dd className="text-right tabular-nums">{formatMoney(reviewing.expectedCash ?? 0, reviewing.currency)}</dd>
+              <dt className="text-neutral-500">Counted cash</dt>
+              <dd className="text-right tabular-nums">{formatMoney(reviewing.actualCash ?? 0, reviewing.currency)}</dd>
+              <dt className="text-neutral-500">Variance</dt>
+              <dd className="text-right tabular-nums font-semibold">{formatMoney(reviewing.cashVariance ?? 0, reviewing.currency)}</dd>
+              <dt className="text-neutral-500">Sales</dt>
+              <dd className="text-right">{reviewing.transactionCount ?? 0}</dd>
+            </dl>
+            {reviewing.varianceExplanation && (
+              <p className="rounded-xl bg-neutral-50 dark:bg-neutral-800 px-4 py-3 text-neutral-600 dark:text-neutral-300">
+                <span className="font-medium">Cashier note:</span> {reviewing.varianceExplanation}
+              </p>
+            )}
+            <div>
+              <label htmlFor="review-notes" className="block text-xs font-medium text-neutral-500 mb-1">Review notes (optional)</label>
+              <textarea
+                id="review-notes"
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 py-2 text-sm text-neutral-900 dark:text-white"
+              />
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

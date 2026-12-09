@@ -70,6 +70,7 @@ export default function TaxRatesPage() {
   const [formData, setFormData] = useState<CreateTaxRateData>(initialFormData);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [showActionsId, setShowActionsId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<{ top: number; right: number } | null>(null);
 
   const fetchTaxRates = useCallback(async () => {
     setIsLoading(true);
@@ -165,7 +166,7 @@ export default function TaxRatesPage() {
       if (!payload.rate && payload.ratePercent) {
         payload.rate = (parseFloat(payload.ratePercent as string) / 100).toFixed(6);
       }
-      await taxRateApi.create(payload as CreateTaxRateData);
+      await taxRateApi.create(payload as unknown as CreateTaxRateData);
       success('Tax rate created', 'The tax rate has been created successfully');
       setShowCreateModal(false);
       setFormData(initialFormData);
@@ -180,6 +181,7 @@ export default function TaxRatesPage() {
 
   const handleSetDefault = async (id: string) => {
     setShowActionsId(null);
+    setMenuAnchor(null);
     try {
       await taxRateApi.setDefault(id);
       success('Default tax rate updated', 'The default tax rate has been changed');
@@ -191,6 +193,7 @@ export default function TaxRatesPage() {
 
   const handleDeleteTaxRate = async (id: string) => {
     setShowActionsId(null);
+    setMenuAnchor(null);
     try {
       await taxRateApi.delete(id);
       success('Tax rate deleted', 'The tax rate has been removed');
@@ -383,25 +386,37 @@ export default function TaxRatesPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
-                        <div className="relative inline-block">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() =>
-                              setShowActionsId(showActionsId === taxRate.id ? null : taxRate.id)
-                            }
+                        <div className="inline-block">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              if (showActionsId === taxRate.id) {
+                                setShowActionsId(null);
+                                setMenuAnchor(null);
+                              } else {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                setMenuAnchor({
+                                  top: rect.bottom + 4,
+                                  right: window.innerWidth - rect.right,
+                                });
+                                setShowActionsId(taxRate.id);
+                              }
+                            }}
+                            className="p-2 rounded-lg text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                             aria-label="Tax rate actions"
+                            aria-expanded={showActionsId === taxRate.id}
+                            tabIndex={0}
                           >
                             <MoreVertical className="h-4 w-4" />
-                          </Button>
-                          {showActionsId === taxRate.id && (
+                          </button>
+                          {showActionsId === taxRate.id && menuAnchor && (
                             <>
                               <div
-                                className="fixed inset-0 z-10"
-                                onClick={() => setShowActionsId(null)}
+                                className="fixed inset-0 z-[998]"
+                                onClick={() => { setShowActionsId(null); setMenuAnchor(null); }}
                                 aria-hidden="true"
                               />
-                              <div className="absolute right-0 top-full mt-1 w-48 z-20 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 shadow-lg py-1">
+                              <div className="fixed w-48 z-[999] bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-700 shadow-xl py-1" style={{ top: menuAnchor.top, right: menuAnchor.right }}>
                                 {!taxRate.isDefault && (
                                   <button
                                     type="button"
@@ -625,6 +640,10 @@ export default function TaxRatesPage() {
                 />
                 <span className="text-sm text-neutral-700 dark:text-neutral-300">
                   Tax included in price
+                  <span className="block text-xs text-neutral-500">
+                    Shelf prices already contain this tax (typical for GST / VAT). The tax is taken out of the price, so the customer pays the price shown.
+                    Leave off to add the tax on top at the till (typical for US sales tax).
+                  </span>
                 </span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">

@@ -7,20 +7,18 @@ import { Badge } from '@/components/ui/Badge';
 import {
   LayoutDashboard,
   Users,
+  UserRound,
   Shield,
   Settings,
   Building2,
-  Mail,
-  BarChart3,
-  CreditCard,
-  HelpCircle,
-  FileText,
   ChevronRight,
   Store,
   Receipt,
   PanelLeftClose,
   PanelLeftOpen,
   Package,
+  FolderTree,
+  Truck,
 } from 'lucide-react';
 import type { NavItem } from '@/types';
 
@@ -28,90 +26,37 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   tenantName?: string;
+  /** Subscription label under the tenant name, e.g. "Trial · 12 days left". */
+  planLabel?: string;
   userRoles?: string[];
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }
 
 const mainNavItems: NavItem[] = [
-  {
-    label: 'Dashboard',
-    href: '/dashboard',
-    icon: LayoutDashboard,
-  },
-  {
-    label: 'Stores',
-    href: '/stores',
-    icon: Store,
-  },
-  {
-    label: 'Products',
-    href: '/products',
-    icon: Package,
-  },
-  {
-    label: 'Tax Rates',
-    href: '/tax-rates',
-    icon: Receipt,
-  },
-  {
-    label: 'Users',
-    href: '/users',
-    icon: Users,
-  },
-  {
-    label: 'Roles & Permissions',
-    href: '/roles',
-    icon: Shield,
-  },
-  {
-    label: 'Invitations',
-    href: '/invitations',
-    icon: Mail,
-    badge: '3',
-  },
+  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'Stores', href: '/stores', icon: Store },
+  { label: 'Customers', href: '/customers', icon: UserRound },
 ];
 
-const organizationNavItems: NavItem[] = [
-  {
-    label: 'Organization',
-    href: '/organization',
-    icon: Building2,
-  },
-  {
-    label: 'Analytics',
-    href: '/analytics',
-    icon: BarChart3,
-  },
-  {
-    label: 'Billing',
-    href: '/billing',
-    icon: CreditCard,
-  },
+const catalogNavItems: NavItem[] = [
+  { label: 'Products', href: '/products', icon: Package },
+  { label: 'Categories', href: '/categories', icon: FolderTree },
+  { label: 'Suppliers', href: '/suppliers', icon: Truck },
+  { label: 'Tax Rates', href: '/tax-rates', icon: Receipt },
 ];
 
-const supportNavItems: NavItem[] = [
-  {
-    label: 'Documentation',
-    href: '/docs',
-    icon: FileText,
-  },
-  {
-    label: 'Help & Support',
-    href: '/support',
-    icon: HelpCircle,
-  },
-  {
-    label: 'Settings',
-    href: '/settings',
-    icon: Settings,
-  },
+const administrationNavItems: NavItem[] = [
+  { label: 'Users', href: '/users', icon: Users },
+  { label: 'Roles & Permissions', href: '/roles', icon: Shield },
+  { label: 'Settings', href: '/settings', icon: Settings },
 ];
 
 export const Sidebar = ({
   isOpen,
   onClose,
   tenantName = 'My Organization',
+  planLabel,
   collapsed = false,
   onToggleCollapse,
 }: SidebarProps) => {
@@ -260,9 +205,11 @@ export const Sidebar = ({
                   <h2 className="font-semibold text-neutral-900 dark:text-white truncate">
                     {tenantName}
                   </h2>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    Pro Plan
-                  </p>
+                  {planLabel && (
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      {planLabel}
+                    </p>
+                  )}
                 </div>
               </div>
               {/* Desktop: icon + toggle button stacked */}
@@ -300,9 +247,11 @@ export const Sidebar = ({
                 <h2 className="font-semibold text-neutral-900 dark:text-white truncate">
                   {tenantName}
                 </h2>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                  Pro Plan
-                </p>
+                {planLabel && (
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                    {planLabel}
+                  </p>
+                )}
               </div>
               {/* Collapse toggle — desktop only */}
               {onToggleCollapse && (
@@ -333,51 +282,10 @@ export const Sidebar = ({
           )}
         >
           <NavSection items={mainNavItems} />
-          <NavSection title="Organization" items={organizationNavItems} />
-          <NavSection title="Support" items={supportNavItems} />
+          <NavSection title="Catalog" items={catalogNavItems} />
+          <NavSection title="Administration" items={administrationNavItems} />
         </nav>
 
-        {/* Footer — hidden in collapsed desktop mode */}
-        {!collapsed && (
-          <div className="flex-shrink-0 p-4 border-t border-neutral-200 dark:border-neutral-800">
-            <div className="rounded-xl bg-gradient-to-br from-primary-500/10 to-accent-500/10 p-4">
-              <h4 className="font-medium text-neutral-900 dark:text-white text-sm">
-                Need help?
-              </h4>
-              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                Check our docs or contact support
-              </p>
-              <Link
-                href="/support"
-                className={cn(
-                  'mt-3 inline-flex items-center gap-1 text-xs font-medium',
-                  'text-primary-600 dark:text-primary-400 hover:underline'
-                )}
-              >
-                Get help
-                <ChevronRight className="h-3 w-3" />
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* Collapsed footer: settings icon only */}
-        {collapsed && (
-          <div className="hidden lg:flex flex-shrink-0 p-2 border-t border-neutral-200 dark:border-neutral-800 justify-center">
-            <Link
-              href="/settings"
-              title="Settings"
-              aria-label="Settings"
-              className={cn(
-                'flex items-center justify-center w-10 h-10 rounded-xl',
-                'text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white',
-                'transition-colors'
-              )}
-            >
-              <Settings className="h-5 w-5" />
-            </Link>
-          </div>
-        )}
       </aside>
     </>
   );

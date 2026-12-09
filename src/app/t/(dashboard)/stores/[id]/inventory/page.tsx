@@ -1,5 +1,6 @@
 'use client';
 
+import { formatMoney } from '@/lib/currency';
 import { useState, useEffect, useCallback, use } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -11,6 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { inventoryApi, getStockStatus } from '@/lib/api/inventory';
 import { inventoryLevelApi } from '@/lib/api/inventoryLevels';
 import { productApi } from '@/lib/api/products';
+import { useStoreCurrency } from '@/context/StoreContext';
 import { getErrorMessage } from '@/lib/api/index';
 import { formatBatchLabel, isDefaultBatchLot } from '@/lib/inventory';
 import type { InventoryItem, InventoryLevel, ProductListItem } from '@/types';
@@ -62,6 +64,8 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
 
   // Add batch modal
   const [showAddModal, setShowAddModal] = useState(false);
+  // Only products priced in the store's currency can be stocked here.
+  const storeCurrency = useStoreCurrency();
   const [products, setProducts] = useState<ProductListItem[]>([]);
   const [productsLoading, setProductsLoading] = useState(false);
   const [productSearch, setProductSearch] = useState('');
@@ -121,6 +125,7 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
           limit: 20,
           search: productSearch.trim() || undefined,
           isActive: true,
+          currency: storeCurrency,
         });
         setProducts(response.data?.data ?? []);
       } catch (err) {
@@ -132,7 +137,7 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
     }, productSearch.trim() ? 300 : 0);
 
     return () => clearTimeout(timer);
-  }, [showAddModal, productSearch, selectedProductId, showError]);
+  }, [showAddModal, productSearch, selectedProductId, storeCurrency, showError]);
 
   const handleOpenAddModal = () => {
     setShowAddModal(true);
@@ -239,11 +244,7 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
     }
   };
 
-  const formatPrice = (price: string, currency: string | null) =>
-    new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency ?? 'USD',
-    }).format(parseFloat(price));
+  const formatPrice = (price: string, currency: string | null) => formatMoney(price, currency);
 
   const stockSummary = {
     total: items.length,
@@ -362,7 +363,11 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
                           </div>
                         </td>
                         <td className="px-6 py-4 hidden sm:table-cell">
-                          {formatPrice(item.productSellingPrice, item.productCurrency)}
+                          {item.sellable === false ? (
+                            <span className="text-error-600">No price</span>
+                          ) : (
+                            formatPrice(item.productSellingPrice, item.productCurrency ?? storeCurrency)
+                          )}
                         </td>
                         <td className="px-6 py-4">
                           <span className="text-lg font-bold">{item.quantity}</span>
@@ -425,6 +430,9 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
               leftIcon={<Search className="h-4 w-4" />}
               className="mb-2"
             />
+            <p className="mb-2 text-xs text-neutral-500">
+              This store sells in <strong>{storeCurrency}</strong>, so only products priced in {storeCurrency} are listed.
+            </p>
             {selectedProductId ? (
               <div className="p-3 rounded-xl border-2 border-primary-500 bg-primary-500/5 flex justify-between items-center">
                 <span className="text-sm font-medium">{selectedProductName}</span>
@@ -446,8 +454,8 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
                 ) : products.length === 0 ? (
                   <p className="px-4 py-3 text-sm text-neutral-500">
                     {productSearch.trim()
-                      ? 'No products match your search'
-                      : 'No products found — create products in the catalog first'}
+                      ? `No ${storeCurrency} products match your search`
+                      : `No products priced in ${storeCurrency} found — create one in the catalog first`}
                   </p>
                 ) : (
                   products.map((p) => (
@@ -487,8 +495,8 @@ export default function StoreInventoryPage({ params }: { params: Promise<{ id: s
               <Input type="date" value={addExpiration} onChange={(e) => setAddExpiration(e.target.value)} />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1.5">Unit Cost</label>
-              <Input type="number" min={0} step="0.01" value={addUnitCost} onChange={(e) => setAddUnitCost(e.target.value)} placeholder="Optional" />
+              <label className="block text-sm font-medium mb-1.5">Unit Cost ({storeCurrency})</label>
+              <Input type="number" min={0} step="0.01" value={addUnitCost} onChange={(e) => setAddUnitCost(e.target.value)} placeholder="Optional" helperText={`Cost per unit in ${storeCurrency}`} />
             </div>
           </div>
 

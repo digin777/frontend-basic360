@@ -24,6 +24,8 @@ export interface Tenant {
   trialEndsAt?: string;
   planId?: string;
   settings?: Record<string, unknown>;
+  /** Company base currency: product list prices and costs are in it. */
+  baseCurrency?: string;
   contactEmail?: string;
   contactPhone?: string;
   address?: string;
@@ -38,6 +40,7 @@ export interface TenantSignupData {
   ownerEmail: string;
   ownerName: string;
   ownerPassword: string;
+  baseCurrency?: string;
   planId?: string;
   subdomain?: string;
   domain?: string;
@@ -46,6 +49,7 @@ export interface TenantSignupData {
 
 export interface TenantUpdateData {
   name?: string;
+  baseCurrency?: string;
   logoUrl?: string;
   primaryColor?: string;
   settings?: Record<string, unknown>;

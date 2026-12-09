@@ -119,6 +119,21 @@ export const authApi = {
    * Change password
    * POST /api/v1/auth/change-password
    */
+  /** Step 1. Always succeeds with the same message, whether or not the email has an account. */
+  forgotPassword: async (email: string): Promise<ApiResponse<{ devOtpEnabled?: boolean } | undefined>> => {
+    return apiClient.post<{ devOtpEnabled?: boolean } | undefined>('/api/v1/auth/forgot-password', { email });
+  },
+
+  /** Step 2: exchange the emailed code (in development: 1234) for a short-lived reset token. */
+  verifyResetOtp: async (email: string, otp: string): Promise<ApiResponse<{ resetToken: string }>> => {
+    return apiClient.post<{ resetToken: string }>('/api/v1/auth/verify-reset-otp', { email, otp });
+  },
+
+  /** Step 3: set the new password using the token from step 2. */
+  resetPassword: async (token: string, password: string, confirmPassword: string): Promise<ApiResponse<void>> => {
+    return apiClient.post<void>('/api/v1/auth/reset-password', { token, password, confirmPassword });
+  },
+
   changePassword: async (data: ChangePasswordData): Promise<ApiResponse<void>> => {
     return apiClient.post<void>('/api/v1/auth/change-password', {
       currentPassword: data.currentPassword,

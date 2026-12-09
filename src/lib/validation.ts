@@ -56,6 +56,20 @@ export const loginSchema = z.object({
     .or(z.literal('')),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+
+export const resetPasswordSchema = z
+  .object({
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, 'Please confirm your new password'),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
 export const registerSchema = z.object({
   email: emailSchema,
   username: usernameSchema,
@@ -117,6 +131,7 @@ export const createTenantSchema = z.object({
     .min(1, 'Your name is required')
     .max(255, 'Name must not exceed 255 characters'),
   ownerPassword: passwordSchema,
+  baseCurrency: z.string().length(3).optional(),
   subdomain: z
     .string()
     .min(3, 'Subdomain must be at least 3 characters')
@@ -189,6 +204,8 @@ export const updateRoleSchema = z.object({
 export type LoginFormData = z.infer<typeof loginSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;
 export type UpdateProfileFormData = z.infer<typeof updateProfileSchema>;
+export type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordFormData = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordFormData = z.infer<typeof changePasswordSchema>;
 export type CreateTenantFormData = z.infer<typeof createTenantSchema>;
 export type UpdateTenantFormData = z.infer<typeof updateTenantSchema>;

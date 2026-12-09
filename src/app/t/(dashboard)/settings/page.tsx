@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { CompanyCurrencyCard } from '@/components/settings/CompanyCurrencyCard';
 import {
   Bell,
   Moon,
@@ -127,6 +128,8 @@ export default function SettingsPage() {
           />
         </CardContent>
       </Card>
+
+      <CompanyCurrencyCard />
 
       {/* Notifications */}
       <Card>

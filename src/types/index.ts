@@ -207,6 +207,8 @@ export interface AssignRoleData {
 export interface Store {
   id: string;
   tenantId: string;
+  /** Free-form store settings (e.g. `receipt`: the bill format). */
+  settings?: Record<string, unknown> | null;
   storeCode: string | null;
   externalId: string | null;
   name: string;
@@ -317,9 +319,18 @@ export interface CreateStoreData {
   internalNotes?: string;
   isDefault?: boolean;
   openingDate?: string;
+  settings?: Record<string, unknown>;
+  operatingHours?: Record<string, { open: string; close: string; closed?: boolean }>;
 }
 
-export interface UpdateStoreData extends Partial<CreateStoreData> {}
+/** Optional text fields can be sent as null on update to clear them. */
+export type UpdateStoreData = {
+  [K in keyof CreateStoreData]?: NonNullable<CreateStoreData[K]> extends string
+    ? K extends 'name' | 'storeCode' | 'storeType' | 'openingDate'
+      ? CreateStoreData[K]
+      : CreateStoreData[K] | null
+    : CreateStoreData[K];
+};
 
 // ============================================
 // Tax Rate Types
@@ -413,8 +424,13 @@ export interface InventoryItem {
   productBarcode: string | null;
   productBrand: string | null;
   productImageUrl: string | null;
+  /** Price charged at this store, in the store's currency. */
   productSellingPrice: string;
   productCurrency: string | null;
+  priceSource?: 'store' | 'base' | 'none';
+  sellable?: boolean;
+  basePrice?: string;
+  baseCurrency?: string | null;
   productIsActive: boolean;
   productCategoryId?: string | null;
   productCategoryName?: string | null;
@@ -574,6 +590,8 @@ export interface Product {
   marginPercent: string | null;
   markupPercent: string | null;
   taxable: boolean;
+  /** The product's own tax rate id; null = inherits (its category's rate, else the store's). */
+  taxRateId: string | null;
   unitOfMeasure: string;
   weight: string | null;
   weightUnit: string | null;
@@ -626,15 +644,16 @@ export interface CreateProductData {
   upc?: string;
   ean?: string;
   brand?: string;
-  categoryId?: string;
-  supplierId?: string;
+  categoryId?: string | null;
+  supplierId?: string | null;
   productType?: 'physical' | 'digital' | 'service';
-  currency?: string;
   sellingPrice: number;
   costPrice: number;
   compareAtPrice?: number;
   wholesalePrice?: number;
   taxable?: boolean;
+  /** null clears the product's own rate so it inherits again. */
+  taxRateId?: string | null;
   unitOfMeasure?: string;
   weight?: number;
   weightUnit?: 'kg' | 'lb' | 'oz' | 'g';
@@ -652,3 +671,227 @@ export interface CreateProductData {
 
 export type UpdateProductData = Partial<CreateProductData>;
 
+
+// ---------------------------------------------------------------------------
+// Suppliers
+// ---------------------------------------------------------------------------
+
+export interface SupplierListItem {
+  id: string;
+  supplierCode: string | null;
+  name: string;
+  contactPerson: string | null;
+  email: string | null;
+  phone: string | null;
+  country: string | null;
+  paymentTerms: string | null;
+  leadTimeDays: number | null;
+  isActive: boolean;
+  isPreferred: boolean;
+  createdAt: string;
+}
+
+export interface Supplier extends Omit<SupplierListItem, 'createdAt'> {
+  tenantId: string;
+  legalName: string | null;
+  description: string | null;
+  contactTitle: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  website: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  taxNumber: string | null;
+  currency: string | null;
+  paymentTermsDays: number | null;
+  creditLimit: string | null;
+  minOrderAmount: string | null;
+  notes: string | null;
+  tags: unknown;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSupplierData {
+  name: string;
+  supplierCode?: string;
+  legalName?: string;
+  description?: string;
+  contactPerson?: string;
+  contactTitle?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: string;
+  taxNumber?: string;
+  currency?: string;
+  paymentTerms?: string;
+  paymentTermsDays?: number;
+  creditLimit?: number;
+  leadTimeDays?: number;
+  minOrderAmount?: number;
+  notes?: string;
+  isActive?: boolean;
+  isPreferred?: boolean;
+}
+
+export type UpdateSupplierData = Partial<CreateSupplierData>;
+
+// ---------------------------------------------------------------------------
+// Categories
+// ---------------------------------------------------------------------------
+
+export interface CategoryListItem {
+  id: string;
+  code: string | null;
+  name: string;
+  parentCategoryId: string | null;
+  level: number;
+  path: string | null;
+  sortOrder: number;
+  color: string | null;
+  iconName: string | null;
+  visibleOnPos: boolean;
+  productCount: number;
+  isActive: boolean;
+}
+
+export interface CategoryTreeNode extends CategoryListItem {
+  children: CategoryTreeNode[];
+}
+
+export interface Category extends CategoryListItem {
+  tenantId: string;
+  displayName: string | null;
+  description: string | null;
+  imageUrl: string | null;
+  slug: string | null;
+  defaultTaxRateId: string | null;
+  visibleOnStorefront: boolean;
+  isFeatured: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCategoryData {
+  name: string;
+  code?: string;
+  displayName?: string;
+  description?: string;
+  parentCategoryId?: string | null;
+  sortOrder?: number;
+  color?: string;
+  defaultTaxRateId?: string | null;
+  visibleOnPos?: boolean;
+  isActive?: boolean;
+  isFeatured?: boolean;
+}
+
+export type UpdateCategoryData = Partial<CreateCategoryData>;
+
+// ---------------------------------------------------------------------------
+// Customers
+// ---------------------------------------------------------------------------
+
+export type CustomerType = 'retail' | 'wholesale' | 'b2b' | 'vip';
+
+export interface CustomerListItem {
+  id: string;
+  customerNumber: string | null;
+  fullName: string | null;
+  company: string | null;
+  email: string | null;
+  phone: string | null;
+  customerType: string | null;
+  loyaltyPoints: number;
+  loyaltyTier: string | null;
+  taxExempt: boolean;
+  currency?: string | null;
+  totalSpend: string | null;
+  lastPurchaseDate: string | null;
+  isActive: boolean;
+  isBlocked: boolean;
+}
+
+export interface Customer extends CustomerListItem {
+  tenantId: string;
+  storeId: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  alternatePhone: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  country: string | null;
+  taxNumber: string | null;
+  taxExemptReason: string | null;
+  customerGroup: string | null;
+  creditLimit: string | null;
+  creditBalance: string | null;
+  storeCredit: string | null;
+  totalOrders: number | null;
+  averageOrderValue: string | null;
+  loyaltyCardNumber: string | null;
+  firstPurchaseDate: string | null;
+  birthDate: string | null;
+  acceptsMarketing: boolean;
+  acceptsSms: boolean;
+  notes: string | null;
+  blockedReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCustomerData {
+  storeId?: string;
+  firstName?: string;
+  lastName?: string;
+  company?: string;
+  email?: string;
+  phone?: string;
+  addressLine1?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: string;
+  taxNumber?: string;
+  taxExempt?: boolean;
+  taxExemptReason?: string;
+  customerType?: CustomerType;
+  loyaltyCardNumber?: string;
+  creditLimit?: number;
+  acceptsMarketing?: boolean;
+  notes?: string;
+  isActive?: boolean;
+}
+
+export type UpdateCustomerData = Partial<CreateCustomerData>;
+
+// ---------------------------------------------------------------------------
+// Audit (dashboard activity feed)
+// ---------------------------------------------------------------------------
+
+export interface AuditLogItem {
+  id: string;
+  action: string;
+  category: string;
+  resourceType: string;
+  resourceId: string | null;
+  actorEmail: string | null;
+  description: string;
+  outcome: string;
+  severity: string;
+  createdAt: string;
+}

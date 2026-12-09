@@ -14,12 +14,16 @@ import {
   ArrowLeft,
   ChevronRight,
   Store,
+  Tags,
+  Wallet,
 } from 'lucide-react';
 import type { NavItem } from '@/types';
 
 interface StoreSidebarProps {
   storeId: string;
   storeName: string;
+  /** Currency the store sells in; shown as a tag so it is visible on every store page. */
+  currency?: string;
 }
 
 const getStoreNavItems = (storeId: string): NavItem[] => [
@@ -34,9 +38,19 @@ const getStoreNavItems = (storeId: string): NavItem[] => [
     icon: Package,
   },
   {
+    label: 'Prices',
+    href: `/stores/${storeId}/prices`,
+    icon: Tags,
+  },
+  {
     label: 'Sales',
     href: `/stores/${storeId}/sales`,
     icon: TrendingUp,
+  },
+  {
+    label: 'Shifts & Drawer',
+    href: `/stores/${storeId}/shifts`,
+    icon: Wallet,
   },
   {
     label: 'Purchases',
@@ -60,7 +74,7 @@ const getStoreNavItems = (storeId: string): NavItem[] => [
   },
 ];
 
-export const StoreSidebar = ({ storeId, storeName }: StoreSidebarProps) => {
+export const StoreSidebar = ({ storeId, storeName, currency }: StoreSidebarProps) => {
   const pathname = usePathname();
   const navItems = getStoreNavItems(storeId);
 
@@ -110,6 +124,14 @@ export const StoreSidebar = ({ storeId, storeName }: StoreSidebarProps) => {
             </h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               Store Management
+              {currency && (
+                <span
+                  className="ml-1.5 inline-block rounded bg-primary-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary-600 dark:text-primary-400"
+                  title={`This store sells in ${currency}`}
+                >
+                  {currency}
+                </span>
+              )}
             </p>
           </div>
         </div>

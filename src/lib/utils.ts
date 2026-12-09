@@ -73,15 +73,7 @@ export const formatNumber = (num: number): string => {
   return new Intl.NumberFormat('en-US').format(num);
 };
 
-/**
- * Format currency
- */
-export const formatCurrency = (amount: number, currency = 'USD'): string => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-  }).format(amount / 100); // Assuming amount is in cents
-};
+export { formatMoney } from './currency';
 
 /**
  * Truncate text with ellipsis

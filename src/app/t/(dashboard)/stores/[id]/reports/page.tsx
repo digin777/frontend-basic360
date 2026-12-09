@@ -1,6 +1,6 @@
 import React from 'react';
 
-const ReportsPage = ({ params }: { params: { id: string } }) => {
+const ReportsPage = () => {
   return (
     <div>
       <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">

@@ -1,5 +1,7 @@
 'use client';
 
+import { Select } from '@/components/ui/Select';
+import { CURRENCIES } from '@/lib/currency';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -57,6 +59,7 @@ export const TenantSignupForm = () => {
     ownerName: '',
     ownerPassword: '',
     subdomain: '',
+    baseCurrency: 'USD',
   });
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   
@@ -229,6 +232,7 @@ export const TenantSignupForm = () => {
         ownerName: formData.ownerName,
         ownerPassword: formData.ownerPassword,
         subdomain: formData.subdomain || formData.slug,
+        baseCurrency: formData.baseCurrency,
       });
 
       const tenantSubdomain = formData.subdomain || formData.slug;
@@ -361,6 +365,17 @@ export const TenantSignupForm = () => {
                   </div>
                 )}
               </div>
+
+              <Select
+                label="Company currency"
+                name="baseCurrency"
+                value={formData.baseCurrency ?? 'USD'}
+                onChange={(e) => setFormData((prev) => ({ ...prev, baseCurrency: e.target.value }))}
+                disabled={isLoading}
+                helperText="Product list prices and costs use this. Each store can still sell in its own currency. It can't be changed once you have products."
+              >
+                {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </Select>
             </div>
           )}
 
