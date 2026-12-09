@@ -43,7 +43,7 @@ const duration = (from: string | null, to: string | null) => {
 export default function StoreShiftsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: storeId } = use(params);
   const { success, error: showError } = useToast();
-  const canManage = useCanManage();
+  const canManage = useCanManage('shifts.review');
 
   const [tab, setTab] = useState<'shifts' | 'drawers'>('drawers');
   const [status, setStatus] = useState('');
@@ -56,8 +56,8 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
       if (tab === 'shifts') {
         const res = await shiftApi.listShifts(storeId, { page, limit: PAGE_SIZE, status: status || undefined });
@@ -69,7 +69,7 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
         setPagination(res.data?.pagination);
       }
     } catch (err) {
-      showError('Failed to load', getErrorMessage(err));
+      if (!silent) showError('Failed to load', getErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -78,6 +78,14 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
   useEffect(() => {
     void load();
   }, [load]);
+
+  // While drawers are open the expected amount changes with every cash sale, so keep the table fresh.
+  const hasOpenDrawer = tab === 'drawers' && drawers.some((d) => d.status === 'open');
+  useEffect(() => {
+    if (!hasOpenDrawer) return;
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') void load(true); }, 30_000);
+    return () => clearInterval(timer);
+  }, [hasOpenDrawer, load]);
 
   const switchTab = (t: 'shifts' | 'drawers') => {
     setTab(t);
@@ -240,7 +248,10 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
                         </td>
                         <td className="px-6 py-4 text-sm text-neutral-700 dark:text-neutral-300">{d.cashierName ?? '—'}</td>
                         <td className="px-6 py-4 text-sm text-neutral-500 hidden md:table-cell">{dateTime(d.openedAt)}</td>
-                        <td className="px-6 py-4 text-right text-sm tabular-nums">{d.expectedCash !== null ? formatMoney(d.expectedCash, d.currency) : '—'}</td>
+                        <td className="px-6 py-4 text-right text-sm tabular-nums">
+                          {d.expectedCash !== null ? formatMoney(d.expectedCash, d.currency) : '—'}
+                          {d.status === 'open' && d.expectedCash !== null && <span className="block text-xs text-success-600">in drawer now</span>}
+                        </td>
                         <td className="px-6 py-4 text-right text-sm tabular-nums hidden lg:table-cell">{d.actualCash !== null ? formatMoney(d.actualCash, d.currency) : '—'}</td>
                         <td className={`px-6 py-4 text-right text-sm tabular-nums font-medium ${variance === null || variance === 0 ? 'text-neutral-500' : variance < 0 ? 'text-error-600' : 'text-warning-600'}`}>
                           {variance === null ? '—' : formatMoney(variance, d.currency)}

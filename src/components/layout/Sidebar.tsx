@@ -21,6 +21,7 @@ import {
   Truck,
 } from 'lucide-react';
 import type { NavItem } from '@/types';
+import { usePermissions } from '@/context/PermissionsContext';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -47,8 +48,8 @@ const catalogNavItems: NavItem[] = [
 ];
 
 const administrationNavItems: NavItem[] = [
-  { label: 'Users', href: '/users', icon: Users },
-  { label: 'Roles & Permissions', href: '/roles', icon: Shield },
+  { label: 'Users', href: '/users', icon: Users, permission: 'users.view' },
+  { label: 'Roles & Permissions', href: '/roles', icon: Shield, permission: 'roles.view' },
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
 
@@ -61,6 +62,7 @@ export const Sidebar = ({
   onToggleCollapse,
 }: SidebarProps) => {
   const pathname = usePathname();
+  const { can } = usePermissions();
 
   const isActive = (href: string) => {
     if (href === '/dashboard') {
@@ -283,7 +285,7 @@ export const Sidebar = ({
         >
           <NavSection items={mainNavItems} />
           <NavSection title="Catalog" items={catalogNavItems} />
-          <NavSection title="Administration" items={administrationNavItems} />
+          <NavSection title="Administration" items={administrationNavItems.filter((i) => !i.permission || can(i.permission))} />
         </nav>
 
       </aside>

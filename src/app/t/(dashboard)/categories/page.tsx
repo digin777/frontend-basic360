@@ -51,7 +51,7 @@ const subtreeHeight = (n: CategoryTreeNode): number => 1 + Math.max(0, ...n.chil
 
 export default function CategoriesPage() {
   const { success, error: showError } = useToast();
-  const canManage = useCanManage();
+  const canManage = useCanManage('categories.manage');
 
   const [tree, setTree] = useState<CategoryTreeNode[]>([]);
   const [taxRates, setTaxRates] = useState<TaxRateListItem[]>([]);

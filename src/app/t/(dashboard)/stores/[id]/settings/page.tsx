@@ -110,7 +110,7 @@ function Toggle({ label, hint, checked, disabled, onChange }: { label: string; h
 export default function StoreSettingsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { success, error: showError } = useToast();
-  const canManage = useCanManage();
+  const canManage = useCanManage('stores.manage');
 
   const [store, setStore] = useState<Store | null>(null);
   const [form, setForm] = useState<FormState | null>(null);

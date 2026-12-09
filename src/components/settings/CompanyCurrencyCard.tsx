@@ -13,7 +13,7 @@ import { useCanManage } from '@/hooks/useCanManage';
 
 export function CompanyCurrencyCard() {
   const { success, error: showError } = useToast();
-  const canManage = useCanManage();
+  const canManage = useCanManage('settings.manage');
   const [saved, setSaved] = useState<string | null>(null);
   const [value, setValue] = useState(DEFAULT_CURRENCY as string);
   const [saving, setSaving] = useState(false);

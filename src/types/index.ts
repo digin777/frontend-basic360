@@ -551,6 +551,8 @@ export interface ToastMessage {
 // ============================================
 
 export interface NavItem {
+  /** Hide the item unless the user holds this permission (UI only; the API enforces it). */
+  permission?: string;
   label: string;
   href: string;
   icon?: React.ComponentType<{ className?: string }>;

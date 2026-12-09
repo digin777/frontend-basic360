@@ -27,7 +27,7 @@ const SOURCE_LABEL = {
 export default function StorePricesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { success, error: showError } = useToast();
-  const canManage = useCanManage();
+  const canManage = useCanManage('prices.manage');
 
   const [rows, setRows] = useState<StorePriceRow[]>([]);
   const currency = useStoreCurrency();

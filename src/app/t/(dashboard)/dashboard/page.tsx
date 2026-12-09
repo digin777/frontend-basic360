@@ -1,5 +1,6 @@
 'use client';
 
+import { usePermissions } from '@/context/PermissionsContext';
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
@@ -58,6 +59,8 @@ export default function DashboardPage() {
   const [activity, setActivity] = useState<AuditLogItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activityFailed, setActivityFailed] = useState(false);
+  const { can, loaded: permissionsLoaded } = usePermissions();
+  const canViewAudit = can('audit.view');
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -69,7 +72,7 @@ export default function DashboardPage() {
       supplierApi.getAll({ limit: 1 }),
       customerApi.getAll({ limit: 1 }),
       userApi.getAll({ limit: 1 }),
-      auditApi.getRecent(8),
+      canViewAudit ? auditApi.getRecent(8) : Promise.reject(new Error('no audit access')),
     ]);
 
     setCounts({
@@ -90,7 +93,7 @@ export default function DashboardPage() {
       setActivityFailed(true);
     }
     setIsLoading(false);
-  }, []);
+  }, [canViewAudit]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -226,6 +229,8 @@ export default function DashboardPage() {
             <CardContent>
               {isLoading ? (
                 <div className="space-y-4">{[0, 1, 2].map((i) => <LoadingSkeleton key={i} className="h-10 w-full" />)}</div>
+              ) : !canViewAudit && permissionsLoaded ? (
+                <p className="text-sm text-neutral-500">The activity log is available to people with the &ldquo;View audit log&rdquo; permission.</p>
               ) : activityFailed ? (
                 <p className="text-sm text-neutral-500">Activity couldn&apos;t be loaded right now.</p>
               ) : activity.length === 0 ? (

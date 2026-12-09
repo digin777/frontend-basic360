@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { Navbar } from '@/components/layout/Navbar';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { PermissionsProvider } from '@/context/PermissionsContext';
 import { LoadingPage } from '@/components/ui/Loading';
 import { tenantApi } from '@/lib/api/tenants';
 import type { Tenant } from '@/lib/api/tenants';
@@ -64,6 +65,7 @@ export default function DashboardLayout({
   }
 
   return (
+    <PermissionsProvider>
     <div className="dashboard-layout">
       <Sidebar
         isOpen={isSidebarOpen}
@@ -87,5 +89,6 @@ export default function DashboardLayout({
         </main>
       </div>
     </div>
+    </PermissionsProvider>
   );
 }

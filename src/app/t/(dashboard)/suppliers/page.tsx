@@ -67,7 +67,7 @@ const validate = (f: FormState): Record<string, string> => {
 
 export default function SuppliersPage() {
   const { success, error: showError } = useToast();
-  const canManage = useCanManage();
+  const canManage = useCanManage('suppliers.manage');
 
   const [suppliers, setSuppliers] = useState<SupplierListItem[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>();

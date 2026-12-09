@@ -58,7 +58,7 @@ interface Props {
 
 export function CustomersManager({ storeId, currency, title = 'Customers', description = 'Customer records, loyalty and purchase history' }: Props) {
   const { success, error: showError } = useToast();
-  const canManage = useCanManage();
+  const canManage = useCanManage('customers.manage');
 
   const [customers, setCustomers] = useState<CustomerListItem[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>();
