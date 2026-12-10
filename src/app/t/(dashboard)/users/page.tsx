@@ -201,7 +201,7 @@ export default function UsersPage() {
         </CardContent>
       </Card>
 
-      {dialog?.kind === 'create' && <CreateUser roles={roles} onClose={() => setDialog(null)} onDone={() => done('User created')} />}
+      {dialog?.kind === 'create' && <CreateUser roles={roles} onClose={() => setDialog(null)} onDone={(message) => done(message ?? 'User created')} />}
       {dialog?.kind === 'edit' && <EditUser user={dialog.user} onClose={() => setDialog(null)} onDone={() => done('User updated')} />}
       {dialog?.kind === 'roles' && <ChangeRoles user={dialog.user} roles={roles} onClose={() => setDialog(null)} onDone={() => done('Roles updated')} />}
       {dialog?.kind === 'password' && <ResetPassword user={dialog.user} onClose={() => setDialog(null)} onDone={() => done('Password reset')} />}
@@ -278,9 +278,11 @@ function FormModal({ title, onClose, onSubmit, busy, submitLabel, children, size
   );
 }
 
-function CreateUser({ roles, onClose, onDone }: { roles: AccessRole[]; onClose: () => void; onDone: () => Promise<void> }) {
+function CreateUser({ roles, onClose, onDone }: { roles: AccessRole[]; onClose: () => void; onDone: (message?: string) => Promise<void> }) {
   const { error: showError } = useToast();
   const [f, setF] = useState({ firstName: '', lastName: '', email: '', password: '' });
+  // Invite = email them a way to choose their own password, instead of an admin-chosen temporary one.
+  const [invite, setInvite] = useState(false);
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -289,13 +291,21 @@ function CreateUser({ roles, onClose, onDone }: { roles: AccessRole[]; onClose: 
     const e: Record<string, string> = {};
     if (!f.firstName.trim()) e.firstName = 'Enter a first name';
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = 'Enter a valid email address';
-    if (!validPassword(f.password)) e.password = PASSWORD_HINT;
+    if (!invite && !validPassword(f.password)) e.password = PASSWORD_HINT;
     setErrors(e);
     if (Object.keys(e).length) return;
     setBusy(true);
     try {
-      await accessApi.createUser({ ...f, firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), roleIds });
-      await onDone();
+      const res = await accessApi.createUser({
+        firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), roleIds,
+        ...(invite ? { sendInvite: true } : { password: f.password }),
+      });
+      if (invite && res.data?.invitation && !res.data.invitation.sent) {
+        showError('Invitation email not sent', 'The user was created, but email delivery is not set up or failed. Reset their password to give them access.');
+        await onDone('User created');
+      } else {
+        await onDone(invite ? 'User created and invitation emailed' : undefined);
+      }
     } catch (err) {
       const m = getErrorMessage(err);
       if (/email/i.test(m)) setErrors({ email: m });
@@ -312,11 +322,20 @@ function CreateUser({ roles, onClose, onDone }: { roles: AccessRole[]; onClose: 
         <Input label="Last name" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
       </div>
       <Input label="Email" type="email" value={f.email} error={errors.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-      <Input label="Temporary password" type="password" value={f.password} error={errors.password} helperText={PASSWORD_HINT} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" />
+      <label className="flex items-start gap-3 rounded-xl border border-neutral-200 dark:border-neutral-700 p-3 cursor-pointer">
+        <input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} className="mt-0.5 h-4 w-4 rounded text-primary-600 focus:ring-primary-500" />
+        <span className="text-sm">
+          <span className="block font-medium text-neutral-900 dark:text-white">Email an invitation</span>
+          <span className="block text-neutral-500">They choose their own password with a code sent to their email, so you never handle it.</span>
+        </span>
+      </label>
+      {!invite && (
+        <Input label="Temporary password" type="password" value={f.password} error={errors.password} helperText={PASSWORD_HINT} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" />
+      )}
       <div>
         <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Roles</p>
         <RolePicker roles={roles} value={roleIds} onChange={setRoleIds} />
-        <p className="mt-1 text-xs text-neutral-500">No role means point of sale access only. Share the password with the person securely.</p>
+        <p className="mt-1 text-xs text-neutral-500">No role means point of sale access only.{!invite && ' Share the password with the person securely.'}</p>
       </div>
     </FormModal>
   );

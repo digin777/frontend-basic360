@@ -37,7 +37,6 @@ export const authConfig = {
         token.username = user.username;
         token.firstName = user.firstName;
         token.lastName = user.lastName;
-        token.phoneNumber = user.phoneNumber;
         token.isActive = user.isActive;
         token.isEmailVerified = user.isEmailVerified;
         token.isTwoFactorEnabled = user.isTwoFactorEnabled;
@@ -58,7 +57,6 @@ export const authConfig = {
         username: token.username,
         firstName: token.firstName,
         lastName: token.lastName,
-        phoneNumber: token.phoneNumber,
         isActive: token.isActive,
         isEmailVerified: token.isEmailVerified,
         isTwoFactorEnabled: token.isTwoFactorEnabled,

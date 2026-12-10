@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/Card';
@@ -19,17 +19,34 @@ import {
   validate,
   getFieldError,
 } from '@/lib/validation';
-import { formatDate } from '@/lib/utils';
+import { formatDate, formatDateTime } from '@/lib/utils';
+import { useTenant } from '@/context/TenantContext';
+import type { UserProfileDetails } from '@/types';
 import {
   User,
   Mail,
-  Phone,
   Calendar,
+  Building2,
+  Clock,
+  BadgeCheck,
   Shield,
   Key,
   Save,
-  AlertTriangle,
 } from 'lucide-react';
+
+function DetailRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 min-w-0">
+      <div className="mt-0.5 h-8 w-8 shrink-0 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-neutral-500">{icon}</div>
+      <div className="min-w-0">
+        <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{label}</dt>
+        <dd className="mt-0.5 text-sm text-neutral-900 dark:text-white break-words">
+          {value ?? <span className="inline-block h-4 w-28 animate-pulse rounded bg-neutral-200 dark:bg-neutral-700" aria-label="Loading" />}
+        </dd>
+      </div>
+    </div>
+  );
+}
 
 export default function ProfilePage() {
   const { user, refreshUser, roles, replaceAccessToken, setAvatarUrl } = useAuth();
@@ -39,13 +56,38 @@ export default function ProfilePage() {
   // Profile form state
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileLoading, setProfileLoading] = useState(false);
+  const { tenantSlug } = useTenant();
+  // The account details (created, last sign-in, roles...) come from the profile endpoint; the sign-in session has none of them.
+  const [details, setDetails] = useState<UserProfileDetails | null>(null);
+  const [detailsError, setDetailsError] = useState(false);
   const [profileData, setProfileData] = useState<UpdateProfileFormData>({
     firstName: user?.firstName || '',
     lastName: user?.lastName || '',
     username: user?.username || '',
     email: user?.email || '',
-    phoneNumber: '',
   });
+
+  /** Puts the form back to what is saved (used when the page loads, after saving, and on Cancel). */
+  const resetProfileForm = useCallback((source: { firstName: string; lastName: string; username: string; email: string }) => {
+    setProfileData({ firstName: source.firstName, lastName: source.lastName, username: source.username, email: source.email });
+    setProfileErrors({});
+  }, []);
+
+  const loadDetails = useCallback(async () => {
+    try {
+      const d = await authService.getProfile();
+      setDetails(d);
+      setDetailsError(false);
+      return d;
+    } catch {
+      setDetailsError(true);
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDetails().then((d) => { if (d) resetProfileForm(d); });
+  }, [loadDetails, resetProfileForm]);
   const [profileErrors, setProfileErrors] = useState<Record<string, string[]>>({});
 
   // Password form state
@@ -93,8 +135,15 @@ export default function ProfilePage() {
 
     setProfileLoading(true);
     try {
-      await authService.updateProfile(profileData);
+      await authService.updateProfile({
+        firstName: profileData.firstName,
+        lastName: profileData.lastName,
+        username: profileData.username,
+        email: profileData.email,
+      });
       await refreshUser();
+      const fresh = await loadDetails();
+      if (fresh) resetProfileForm(fresh);
       success('Profile updated', 'Your profile has been updated successfully');
       setIsEditingProfile(false);
     } catch (err) {
@@ -183,10 +232,10 @@ export default function ProfilePage() {
               </p>
               
               <div className="mt-4 flex flex-wrap justify-center sm:justify-start gap-2">
-                {roles.map((role) => (
-                  <Badge key={role} variant="primary" size="sm">
+                {(details?.roles?.length ? details.roles.map((r) => r.name) : roles.map((r) => r.split('/').pop() ?? r)).map((name) => (
+                  <Badge key={name} variant="primary" size="sm">
                     <Shield className="h-3 w-3 mr-1" />
-                    {role.split('/').pop()}
+                    {name}
                   </Badge>
                 ))}
               </div>
@@ -196,13 +245,68 @@ export default function ProfilePage() {
                   <Mail className="h-4 w-4" />
                   {user.email}
                 </span>
-                <span className="flex items-center gap-1">
-                  <Calendar className="h-4 w-4" />
-                  Joined {formatDate(user.createdAt)}
-                </span>
+                {details?.createdAt && (
+                  <span className="flex items-center gap-1">
+                    <Calendar className="h-4 w-4" />
+                    Joined {formatDate(details.createdAt)}
+                  </span>
+                )}
               </div>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Account details */}
+      <Card>
+        <CardHeader title="Account details" description="How your account is set up" />
+        <CardContent>
+          {detailsError && !details ? (
+            <p className="text-sm text-neutral-500">
+              Could not load your account details.{' '}
+              <button type="button" className="font-medium text-primary-600 hover:underline" onClick={() => void loadDetails()}>Try again</button>
+            </p>
+          ) : (
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+              <DetailRow icon={<Building2 className="h-4 w-4" />} label="Company" value={tenantSlug ?? '—'} />
+              <DetailRow icon={<User className="h-4 w-4" />} label="Account type" value={details ? (details.isTenantOwner ? 'Company owner' : 'Team member') : null} />
+              <DetailRow
+                icon={<BadgeCheck className="h-4 w-4" />}
+                label="Email"
+                value={details ? (
+                  <span className="inline-flex items-center gap-2">
+                    {details.email}
+                    <Badge variant={details.isEmailVerified ? 'success' : 'warning'} size="sm">{details.isEmailVerified ? 'Verified' : 'Not verified'}</Badge>
+                  </span>
+                ) : null}
+              />
+              <DetailRow
+                icon={<Shield className="h-4 w-4" />}
+                label="Two-factor sign-in"
+                value={details ? (details.isTwoFactorEnabled ? 'On' : 'Off') : null}
+              />
+              <DetailRow icon={<Calendar className="h-4 w-4" />} label="Member since" value={details ? formatDate(details.createdAt) : null} />
+              <DetailRow
+                icon={<Clock className="h-4 w-4" />}
+                label="Last sign-in"
+                value={details ? (details.lastLoginAt ? formatDateTime(details.lastLoginAt) : 'This is your first sign-in') : null}
+              />
+              <DetailRow icon={<Clock className="h-4 w-4" />} label="Time zone" value={details ? (details.timezone || 'UTC') : null} />
+              <DetailRow
+                icon={<Shield className="h-4 w-4" />}
+                label="Access"
+                value={details ? (
+                  details.roles.length === 0 ? 'No roles assigned' : (
+                    <span className="inline-flex flex-wrap gap-1.5">
+                      {details.roles.map((r) => (
+                        <Badge key={r.id} variant="primary" size="sm">{r.name}{r.isSystem ? '' : ' (custom)'}</Badge>
+                      ))}
+                    </span>
+                  )
+                ) : null}
+              />
+            </dl>
+          )}
         </CardContent>
       </Card>
 
@@ -265,17 +369,6 @@ export default function ProfilePage() {
                 leftIcon={<Mail className="h-5 w-5" />}
                 disabled={!isEditingProfile || profileLoading}
               />
-              
-              <Input
-                label="Phone number"
-                name="phoneNumber"
-                value={profileData.phoneNumber || ''}
-                onChange={handleProfileChange}
-                error={getFieldError(profileErrors, 'phoneNumber')}
-                placeholder="+1 234 567 8900"
-                leftIcon={<Phone className="h-5 w-5" />}
-                disabled={!isEditingProfile || profileLoading}
-              />
             </div>
             
             {isEditingProfile && (
@@ -285,14 +378,7 @@ export default function ProfilePage() {
                   variant="ghost"
                   onClick={() => {
                     setIsEditingProfile(false);
-                    setProfileData({
-                      firstName: user.firstName,
-                      lastName: user.lastName,
-                      username: user.username,
-                      email: user.email,
-                      phoneNumber: '',
-                    });
-                    setProfileErrors({});
+                    resetProfileForm(details ?? user);
                   }}
                   disabled={profileLoading}
                 >
@@ -400,47 +486,19 @@ export default function ProfilePage() {
           <CardContent>
             <div className="flex items-center gap-4 p-4 rounded-xl bg-neutral-50 dark:bg-neutral-800/50">
               <div className="h-10 w-10 rounded-full bg-success-500/10 flex items-center justify-center">
-                <Shield className="h-5 w-5 text-success-600 dark:text-success-400" />
+                <Key className="h-5 w-5 text-success-600 dark:text-success-400" />
               </div>
               <div>
                 <p className="font-medium text-neutral-900 dark:text-white">
-                  Password is secure
+                  Password
                 </p>
                 <p className="text-sm text-neutral-500">
-                  Last changed on {formatDate(user.updatedAt)}
+                  Changing your password signs you out of all your other devices.
                 </p>
               </div>
             </div>
           </CardContent>
         )}
-      </Card>
-
-      {/* Danger Zone */}
-      <Card className="border-error-200 dark:border-error-900">
-        <CardHeader
-          title={
-            <span className="flex items-center gap-2 text-error-600 dark:text-error-400">
-              <AlertTriangle className="h-5 w-5" />
-              Danger Zone
-            </span>
-          }
-          description="Irreversible and destructive actions"
-        />
-        <CardContent>
-          <div className="flex items-center justify-between p-4 rounded-xl border border-error-200 dark:border-error-900/50">
-            <div>
-              <p className="font-medium text-neutral-900 dark:text-white">
-                Delete account
-              </p>
-              <p className="text-sm text-neutral-500">
-                Permanently delete your account and all data
-              </p>
-            </div>
-            <Button variant="danger" size="sm">
-              Delete account
-            </Button>
-          </div>
-        </CardContent>
       </Card>
     </div>
   );

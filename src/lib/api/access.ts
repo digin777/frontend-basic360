@@ -68,7 +68,8 @@ export const accessApi = {
 
   listUsers: (params?: { page?: number; limit?: number; search?: string; status?: string }): Promise<ApiResponse<UserList>> =>
     apiClient.get(`${base}/users${buildQuery({ ...params })}`),
-  createUser: (body: { email: string; firstName: string; lastName?: string; password: string; roleIds: string[] }): Promise<ApiResponse<{ user: AccessUser }>> =>
+  /** With `sendInvite` the person is emailed instructions to choose their own password and no `password` is needed. */
+  createUser: (body: { email: string; firstName: string; lastName?: string; password?: string; sendInvite?: boolean; roleIds: string[] }): Promise<ApiResponse<{ user: AccessUser; invitation?: { requested: boolean; sent: boolean } }>> =>
     apiClient.post(`${base}/users`, body),
   updateUser: (id: string, body: { firstName?: string; lastName?: string; isActive?: boolean }): Promise<ApiResponse<{ user: AccessUser }>> =>
     apiClient.put(`${base}/users/${id}`, body),

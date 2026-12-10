@@ -8,7 +8,6 @@ export interface User {
   username: string;
   firstName: string;
   lastName: string;
-  phoneNumber?: string;
   isActive: boolean;
   isEmailVerified: boolean;
   isTwoFactorEnabled: boolean;
@@ -37,17 +36,35 @@ export interface RegisterData {
   password: string;
   firstName: string;
   lastName: string;
-  phoneNumber?: string;
 }
 
 export interface UpdateProfileData {
   firstName?: string;
   lastName?: string;
-  phoneNumber?: string;
   username?: string;
   email?: string;
   /** An uploaded picture's address; null removes it. */
   avatarUrl?: string | null;
+  /** IANA time zone name, e.g. "Asia/Kolkata". */
+  timezone?: string;
+}
+
+/** What GET /auth/profile returns: the signed-in person's own account details. */
+export interface UserProfileDetails {
+  id: string;
+  email: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  isActive: boolean;
+  isTenantOwner: boolean;
+  isEmailVerified: boolean;
+  isTwoFactorEnabled: boolean;
+  timezone: string | null;
+  avatarUrl: string | null;
+  roles: Array<{ id: string; name: string; arn: string; isSystem: boolean; isGlobal: boolean }>;
+  createdAt: string;
+  lastLoginAt: string | null;
 }
 
 export interface ChangePasswordData {

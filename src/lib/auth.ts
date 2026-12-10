@@ -1,14 +1,15 @@
 import { apiClient, isApiError, getErrorMessage } from './api/index';
 import type {
   User,
+  UserProfileDetails,
   UpdateProfileData,
   ChangePasswordData,
   ApiResponse,
   Role,
 } from '@/types';
 
-export const getProfile = async (): Promise<User> => {
-  const response = await apiClient.get<{ user: User }>('/api/v1/auth/profile');
+export const getProfile = async (): Promise<UserProfileDetails> => {
+  const response = await apiClient.get<{ user: UserProfileDetails }>('/api/v1/auth/profile');
   return response.data!.user;
 };
 

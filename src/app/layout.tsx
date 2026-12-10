@@ -57,6 +57,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        {/* Apply the saved theme before the first paint so there is no light flash (keep the key in step with hooks/useTheme.ts). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "try{var t=localStorage.getItem('basic360-theme');var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){}",
+          }}
+        />
+      </head>
       <body className="min-h-screen bg-neutral-50 dark:bg-neutral-950 antialiased">
         <SessionProvider>
           <AuthProvider>

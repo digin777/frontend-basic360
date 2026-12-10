@@ -35,12 +35,6 @@ export const nameSchema = z
     'Name can only contain letters, spaces, hyphens, and apostrophes'
   );
 
-export const phoneSchema = z
-  .string()
-  .regex(/^\+?[1-9]\d{1,14}$/, 'Must be a valid phone number')
-  .optional()
-  .or(z.literal(''));
-
 // ============================================
 // Auth Schemas
 // ============================================
@@ -76,15 +70,13 @@ export const registerSchema = z.object({
   password: passwordSchema,
   firstName: nameSchema,
   lastName: nameSchema,
-  phoneNumber: phoneSchema,
 });
 
 export const updateProfileSchema = z
   .object({
     firstName: nameSchema.optional(),
     lastName: nameSchema.optional(),
-    phoneNumber: phoneSchema,
-    username: usernameSchema.optional(),
+      username: usernameSchema.optional(),
     email: emailSchema.optional(),
   })
   .refine((data) => Object.values(data).some((value) => value !== undefined && value !== ''), {

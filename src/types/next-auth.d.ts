@@ -8,7 +8,6 @@ declare module 'next-auth' {
     username: string;
     firstName: string;
     lastName: string;
-    phoneNumber?: string;
     isActive: boolean;
     isEmailVerified: boolean;
     isTwoFactorEnabled: boolean;
@@ -35,7 +34,6 @@ declare module 'next-auth/jwt' {
     username: string;
     firstName: string;
     lastName: string;
-    phoneNumber?: string;
     isActive: boolean;
     isEmailVerified: boolean;
     isTwoFactorEnabled: boolean;

@@ -20,7 +20,6 @@ export type RegisterData = {
   password: string;
   firstName: string;
   lastName: string;
-  phoneNumber?: string;
 };
 
 interface AuthContextValue {
@@ -70,7 +69,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         username: session.user.username,
         firstName: session.user.firstName,
         lastName: session.user.lastName,
-        phoneNumber: session.user.phoneNumber,
         isActive: session.user.isActive,
         isEmailVerified: session.user.isEmailVerified,
         isTwoFactorEnabled: session.user.isTwoFactorEnabled,

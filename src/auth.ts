@@ -104,7 +104,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           username: user.username,
           firstName: user.firstName,
           lastName: user.lastName,
-          phoneNumber: user.phoneNumber,
           isActive: user.isActive,
           isEmailVerified: user.isEmailVerified,
           isTwoFactorEnabled: user.isTwoFactorEnabled,
