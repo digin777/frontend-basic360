@@ -12,6 +12,7 @@ import { TableSkeleton } from '@/components/ui/Loading';
 import { useCanManage } from '@/hooks/useCanManage';
 import { ReadOnlyNotice } from '@/components/ui/ReadOnlyNotice';
 import { Modal } from '@/components/ui/Modal';
+import { StoreThumb } from '@/components/ui/StoreThumb';
 import { ImageUpload } from '@/components/ui/ImageUpload';
 import { storeApi } from '@/lib/api/stores';
 import { taxRateApi } from '@/lib/api/taxRates';
@@ -402,10 +403,10 @@ export default function StoresPage() {
                         <div className="flex items-center gap-3">
                           <Link
                             href={`/stores/${store.id}`}
-                            className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center text-white flex-shrink-0"
+                            className="flex-shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                             aria-label={`Open ${store.displayName || store.name}`}
                           >
-                            <Building2 className="h-5 w-5" />
+                            <StoreThumb src={store.logoUrl || store.imageUrl} />
                           </Link>
                           <div className="min-w-0">
                             <p className="font-medium text-neutral-900 dark:text-white truncate">

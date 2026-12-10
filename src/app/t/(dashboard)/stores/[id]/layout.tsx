@@ -42,7 +42,12 @@ export default function StoreLayout({ children, params }: StoreLayoutProps) {
 
   return (
     <div className="flex -m-4 sm:-m-6 lg:-m-8">
-      <StoreSidebar storeId={id} storeName={storeName} currency={store?.currency ?? undefined} />
+      <StoreSidebar
+        storeId={id}
+        storeName={storeName}
+        currency={store?.currency ?? undefined}
+        imageUrl={store?.logoUrl || store?.imageUrl}
+      />
       <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
         <StoreProvider storeId={id} store={store} onStoreChange={setStore}>
           {children}

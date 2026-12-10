@@ -278,6 +278,8 @@ export interface StoreListItem {
   isActive: boolean;
   isDefault: boolean;
   managerName: string | null;
+  logoUrl: string | null;
+  imageUrl: string | null;
   createdAt: string;
 }
 

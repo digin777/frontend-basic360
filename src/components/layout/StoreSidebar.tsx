@@ -19,12 +19,15 @@ import {
 } from 'lucide-react';
 import type { NavItem } from '@/types';
 import { usePermissions } from '@/context/PermissionsContext';
+import { StoreThumb } from '@/components/ui/StoreThumb';
 
 interface StoreSidebarProps {
   storeId: string;
   storeName: string;
   /** Currency the store sells in; shown as a tag so it is visible on every store page. */
   currency?: string;
+  /** The store's uploaded logo or picture; the default tile shows without one. */
+  imageUrl?: string | null;
 }
 
 const getStoreNavItems = (storeId: string): NavItem[] => [
@@ -75,7 +78,7 @@ const getStoreNavItems = (storeId: string): NavItem[] => [
   },
 ];
 
-export const StoreSidebar = ({ storeId, storeName, currency }: StoreSidebarProps) => {
+export const StoreSidebar = ({ storeId, storeName, currency, imageUrl }: StoreSidebarProps) => {
   const pathname = usePathname();
   const { canAccess } = usePermissions();
   const navItems = getStoreNavItems(storeId).filter((i) => canAccess(i.href));
@@ -117,9 +120,11 @@ export const StoreSidebar = ({ storeId, storeName, currency }: StoreSidebarProps
           All Stores
         </Link>
         <div className="flex items-center gap-3">
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center shadow-md shadow-primary-500/20 flex-shrink-0">
-            <Store className="h-4 w-4 text-white" />
-          </div>
+          <StoreThumb
+            src={imageUrl}
+            className="h-8 w-8 rounded-lg shadow-md shadow-primary-500/20"
+            fallback={<Store className="h-4 w-4 text-white" aria-hidden="true" />}
+          />
           <div className="flex-1 min-w-0">
             <h3 className="font-semibold text-sm text-neutral-900 dark:text-white truncate">
               {storeName}

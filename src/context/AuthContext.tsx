@@ -5,6 +5,7 @@ import {
   useContext,
   useCallback,
   useEffect,
+  useLayoutEffect,
   type ReactNode,
 } from 'react';
 import { useSession, signIn, signOut } from 'next-auth/react';
@@ -85,7 +86,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const isSuperAdmin = authHelpers.isSuperAdmin(roles);
   const isPlatformAdmin = authHelpers.isPlatformAdmin(roles);
 
-  useEffect(() => {
+  // A layout effect, not a passive one: child components fetch in their own effects as soon as the user is signed in,
+  // and those run before this provider's passive effects, so the very first requests would go out without a token.
+  useLayoutEffect(() => {
     if (session?.accessToken) {
       apiClient.setAuthToken(session.accessToken);
     } else {
