@@ -143,7 +143,7 @@ export function ForgotPasswordFlow() {
         <CardHeader title="Choose a new password" description="Use at least 8 characters with upper and lower case letters, a number and a symbol." />
         <CardContent>
           <Progress step={step} />
-          <form onSubmit={savePassword} noValidate className="space-y-5">
+          <form method="post" onSubmit={savePassword} noValidate className="space-y-5">
             <Input label="New password" name="password" type="password" value={form.password} onChange={onPasswordChange}
               error={getFieldError(errors, 'password')} leftIcon={<Lock className="h-5 w-5" />} autoComplete="new-password" autoFocus disabled={busy} required />
             <Input label="Confirm new password" name="confirmPassword" type="password" value={form.confirmPassword} onChange={onPasswordChange}
@@ -171,7 +171,7 @@ export function ForgotPasswordFlow() {
         />
         <CardContent>
           <Progress step={step} />
-          <form onSubmit={verifyCode} noValidate className="space-y-5">
+          <form method="post" onSubmit={verifyCode} noValidate className="space-y-5">
             {devMode && (
               <p className="rounded-xl bg-warning-500/10 px-4 py-3 text-sm text-neutral-700 dark:text-neutral-300">
                 Use the development code (default <strong>1234</strong>). This shortcut is switched off automatically in production.
@@ -216,7 +216,7 @@ export function ForgotPasswordFlow() {
       <CardHeader title="Forgot your password?" description="Enter your email and we'll send you a verification code." />
       <CardContent>
         <Progress step={step} />
-        <form onSubmit={(e) => { e.preventDefault(); requestCode(false); }} noValidate className="space-y-5">
+        <form method="post" onSubmit={(e) => { e.preventDefault(); requestCode(false); }} noValidate className="space-y-5">
           <Input label="Email address" name="email" type="email" value={email}
             onChange={(e) => { setEmail(e.target.value); setErrors({}); setFailure(''); }}
             error={getFieldError(errors, 'email')} placeholder="you@example.com" leftIcon={<Mail className="h-5 w-5" />}

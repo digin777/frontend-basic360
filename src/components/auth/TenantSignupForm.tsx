@@ -305,7 +305,7 @@ export const TenantSignupForm = () => {
       </div>
 
       <CardContent>
-        <form onSubmit={handleSubmit}>
+        <form method="post" onSubmit={handleSubmit}>
           {/* Step 1: Organization Details */}
           {currentStep === 1 && (
             <div className="space-y-5 animate-fade-in">

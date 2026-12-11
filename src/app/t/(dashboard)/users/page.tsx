@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useCan, usePermissions } from '@/context/PermissionsContext';
 import { useToast } from '@/components/ui/Toast';
@@ -14,18 +14,20 @@ import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Pagination } from '@/components/ui/Pagination';
 import { TableSkeleton } from '@/components/ui/Loading';
-import { accessApi, type AccessRole, type AccessUser } from '@/lib/api/access';
+import { accessApi, type AccessRole, type AccessUser, type StoreAccess } from '@/lib/api/access';
+import { storeApi } from '@/lib/api/stores';
+import { StoreAccessPicker, describeStoreAccess, type StoreOption } from '@/components/access/StoreAccessPicker';
 import type { PaginationMeta } from '@/lib/api/pagination';
 import { getErrorMessage } from '@/lib/api/index';
 import { formatRelativeTime } from '@/lib/utils';
-import { Search, UserPlus, MoreVertical, Pencil, Shield, KeyRound, UserX, UserCheck, Lock } from 'lucide-react';
+import { Search, UserPlus, MoreVertical, Pencil, Shield, KeyRound, UserX, UserCheck, Lock, Store as StoreIcon } from 'lucide-react';
 
 const TH = 'px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-neutral-500';
 const PAGE_SIZE = 20;
 
 type Dialog =
   | { kind: 'create' }
-  | { kind: 'edit' | 'roles' | 'password' | 'status'; user: AccessUser }
+  | { kind: 'edit' | 'roles' | 'stores' | 'password' | 'status'; user: AccessUser }
   | null;
 
 export default function UsersPage() {
@@ -38,6 +40,9 @@ export default function UsersPage() {
   const [users, setUsers] = useState<AccessUser[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>();
   const [roles, setRoles] = useState<AccessRole[]>([]);
+  // The stores this admin can hand out (the API already limits the list to the stores they can reach).
+  const [stores, setStores] = useState<StoreOption[]>([]);
+  const storeNames = useMemo(() => new Map(stores.map((s) => [s.id, s.name])), [stores]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -70,6 +75,11 @@ export default function UsersPage() {
     if (!canViewRoles) return;
     accessApi.listRoles().then((r) => setRoles(r.data?.roles ?? [])).catch(() => setRoles([]));
   }, [canViewRoles]);
+
+  useEffect(() => {
+    if (!canManage) return;
+    storeApi.getAll({ limit: 100 }).then((r) => setStores((r.data?.data ?? []).map((s) => ({ id: s.id, name: s.name, storeCode: s.storeCode })))).catch(() => setStores([]));
+  }, [canManage]);
 
   const done = async (message: string, affectsMe = false) => {
     setDialog(null);
@@ -128,6 +138,7 @@ export default function UsersPage() {
                   <tr className="border-b border-neutral-200 dark:border-neutral-700">
                     <th className={TH}>User</th>
                     <th className={TH}>Roles</th>
+                    <th className={`${TH} hidden md:table-cell`}>Stores</th>
                     <th className={`${TH} hidden lg:table-cell`}>Last sign in</th>
                     <th className={TH}>Status</th>
                     {canManage && <th className={`${TH} text-right`}>Actions</th>}
@@ -155,6 +166,12 @@ export default function UsersPage() {
                             {!u.isTenantOwner && u.roles.length === 0 && <span className="text-xs text-neutral-400">POS only</span>}
                           </div>
                         </td>
+                        <td className="px-6 py-4 hidden md:table-cell">
+                          {(() => {
+                            const d = describeStoreAccess(u.storeAccess, u.isTenantOwner, storeNames);
+                            return <Badge variant={d.tone === 'none' ? 'warning' : d.tone === 'all' ? 'default' : 'primary'} size="sm">{d.text}</Badge>;
+                          })()}
+                        </td>
                         <td className="px-6 py-4 text-sm text-neutral-500 hidden lg:table-cell">{u.lastLoginAt ? formatRelativeTime(u.lastLoginAt) : 'Never'}</td>
                         <td className="px-6 py-4"><Badge variant={u.isActive ? 'success' : 'default'} size="sm">{u.isActive ? 'Active' : 'Deactivated'}</Badge></td>
                         {canManage && (
@@ -179,6 +196,7 @@ export default function UsersPage() {
                                     <div className="fixed w-52 z-[999] bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-700 shadow-xl py-1 text-left" style={{ top: menu.top, right: menu.right }}>
                                       <Item icon={<Pencil className="h-4 w-4" />} onClick={() => { setMenu(null); setDialog({ kind: 'edit', user: u }); }}>Edit details</Item>
                                       <Item icon={<Shield className="h-4 w-4" />} onClick={() => { setMenu(null); setDialog({ kind: 'roles', user: u }); }}>Change roles</Item>
+                                      <Item icon={<StoreIcon className="h-4 w-4" />} onClick={() => { setMenu(null); setDialog({ kind: 'stores', user: u }); }}>Store access</Item>
                                       <Item icon={<KeyRound className="h-4 w-4" />} onClick={() => { setMenu(null); setDialog({ kind: 'password', user: u }); }}>Reset password</Item>
                                       <Item danger={u.isActive} icon={u.isActive ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />} onClick={() => { setMenu(null); setDialog({ kind: 'status', user: u }); }}>
                                         {u.isActive ? 'Deactivate' : 'Reactivate'}
@@ -201,9 +219,10 @@ export default function UsersPage() {
         </CardContent>
       </Card>
 
-      {dialog?.kind === 'create' && <CreateUser roles={roles} onClose={() => setDialog(null)} onDone={(message) => done(message ?? 'User created')} />}
+      {dialog?.kind === 'create' && <CreateUser roles={roles} stores={stores} onClose={() => setDialog(null)} onDone={(message) => done(message ?? 'User created')} />}
       {dialog?.kind === 'edit' && <EditUser user={dialog.user} onClose={() => setDialog(null)} onDone={() => done('User updated')} />}
       {dialog?.kind === 'roles' && <ChangeRoles user={dialog.user} roles={roles} onClose={() => setDialog(null)} onDone={() => done('Roles updated')} />}
+      {dialog?.kind === 'stores' && <EditStores user={dialog.user} stores={stores} onClose={() => setDialog(null)} onDone={() => done('Store access updated')} />}
       {dialog?.kind === 'password' && <ResetPassword user={dialog.user} onClose={() => setDialog(null)} onDone={() => done('Password reset')} />}
       {dialog?.kind === 'status' && (
         <StatusConfirm user={dialog.user} onClose={() => setDialog(null)} onDone={(m) => done(m)} />
@@ -278,12 +297,15 @@ function FormModal({ title, onClose, onSubmit, busy, submitLabel, children, size
   );
 }
 
-function CreateUser({ roles, onClose, onDone }: { roles: AccessRole[]; onClose: () => void; onDone: (message?: string) => Promise<void> }) {
+function CreateUser({ roles, stores, onClose, onDone }: { roles: AccessRole[]; stores: StoreOption[]; onClose: () => void; onDone: (message?: string) => Promise<void> }) {
   const { error: showError } = useToast();
   const [f, setF] = useState({ firstName: '', lastName: '', email: '', password: '' });
   // Invite = email them a way to choose their own password, instead of an admin-chosen temporary one.
   const [invite, setInvite] = useState(false);
   const [roleIds, setRoleIds] = useState<string[]>([]);
+  const { storeAccess: mine } = usePermissions();
+  // People who work in specific stores can only hand out those; everyone else starts from "All stores" (as before store access existed).
+  const [access, setAccess] = useState<StoreAccess>(mine.scope === 'all' ? { scope: 'all', storeIds: [] } : { scope: 'assigned', storeIds: [] });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -292,12 +314,14 @@ function CreateUser({ roles, onClose, onDone }: { roles: AccessRole[]; onClose: 
     if (!f.firstName.trim()) e.firstName = 'Enter a first name';
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = 'Enter a valid email address';
     if (!invite && !validPassword(f.password)) e.password = PASSWORD_HINT;
+    if (access.scope === 'assigned' && access.storeIds.length === 0) e.stores = 'Tick at least one store, or choose All stores.';
     setErrors(e);
     if (Object.keys(e).length) return;
     setBusy(true);
     try {
       const res = await accessApi.createUser({
         firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), roleIds,
+        storeScope: access.scope, ...(access.scope === 'assigned' ? { storeIds: access.storeIds } : {}),
         ...(invite ? { sendInvite: true } : { password: f.password }),
       });
       if (invite && res.data?.invitation && !res.data.invitation.sent) {
@@ -337,6 +361,7 @@ function CreateUser({ roles, onClose, onDone }: { roles: AccessRole[]; onClose: 
         <RolePicker roles={roles} value={roleIds} onChange={setRoleIds} />
         <p className="mt-1 text-xs text-neutral-500">No role means point of sale access only.{!invite && ' Share the password with the person securely.'}</p>
       </div>
+      <StoreAccessPicker value={access} onChange={setAccess} stores={stores} error={errors.stores} />
     </FormModal>
   );
 }
@@ -387,6 +412,30 @@ function ChangeRoles({ user, roles, onClose, onDone }: { user: AccessUser; roles
     <FormModal title={`Roles for ${fullName(user)}`} onClose={onClose} onSubmit={submit} busy={busy} submitLabel="Save roles">
       <RolePicker roles={roles} value={roleIds} onChange={setRoleIds} />
       <p className="text-xs text-neutral-500">Changes apply the next time the person opens a page or signs in.</p>
+    </FormModal>
+  );
+}
+
+function EditStores({ user, stores, onClose, onDone }: { user: AccessUser; stores: StoreOption[]; onClose: () => void; onDone: () => Promise<void> }) {
+  const { error: showError } = useToast();
+  const [access, setAccess] = useState<StoreAccess>(user.storeAccess ?? { scope: 'all', storeIds: [] });
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await accessApi.setUserStores(user.id, { scope: access.scope, storeIds: access.scope === 'assigned' ? access.storeIds : [] });
+      await onDone();
+    } catch (err) {
+      // e.g. "has an open shift or cash drawer in <store>. Close it first."
+      showError('Could not change store access', getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <FormModal title={`Store access for ${fullName(user)}`} onClose={onClose} onSubmit={submit} busy={busy} submitLabel="Save access">
+      <StoreAccessPicker value={access} onChange={setAccess} stores={stores} allowEmpty />
+      <p className="text-xs text-neutral-500">Takes effect on the person&apos;s next request, with no need to sign in again. Someone in the middle of a shift keeps that store until the shift is closed.</p>
     </FormModal>
   );
 }

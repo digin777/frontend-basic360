@@ -19,9 +19,17 @@ export const updateProfile = async (data: UpdateProfileData): Promise<User> => {
 };
 
 /** Returns the fresh sign-in token (changing the password revokes every older token, including this session's). */
-export const changePassword = async (data: ChangePasswordData): Promise<string | undefined> => {
-  const response = await apiClient.post<{ token?: string }>('/api/v1/auth/change-password', data);
-  return response.data?.token;
+/** The new sign-in the API hands back after a password change (it ends every other session). */
+export interface ChangedPasswordSession {
+  token: string;
+  expiresIn?: number;
+  refreshToken?: string;
+  refreshExpiresAt?: string;
+}
+
+export const changePassword = async (data: ChangePasswordData): Promise<ChangedPasswordSession | undefined> => {
+  const response = await apiClient.post<Partial<ChangedPasswordSession>>('/api/v1/auth/change-password', data);
+  return response.data?.token ? (response.data as ChangedPasswordSession) : undefined;
 };
 
 export const getUserRoles = async (): Promise<Role[]> => {

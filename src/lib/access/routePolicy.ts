@@ -13,6 +13,11 @@ export interface RoutePolicy {
   /** Path as the browser sees it (no `/t` prefix). `:name` matches one segment. */
   pattern: string;
   access: RequiredAccess;
+  /**
+   * The product module this screen belongs to (see api/src/modules/registry.ts). A company without the module does not
+   * see the screen. Omitted = core, always available.
+   */
+  module?: string;
   /** Why, for the people reading this file. */
   note?: string;
 }
@@ -24,21 +29,21 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   { pattern: '/profile', access: 'authenticated' },
   { pattern: '/settings', access: 'authenticated', note: 'Personal appearance; the company currency card checks settings.manage itself' },
 
-  { pattern: '/customers', access: need('customers.view') },
+  { pattern: '/customers', access: need('customers.view'), module: 'customers' },
   { pattern: '/products', access: need('products.view') },
   { pattern: '/products/:productId', access: need('products.view') },
   { pattern: '/categories', access: need('categories.view') },
-  { pattern: '/suppliers', access: need('suppliers.view') },
+  { pattern: '/suppliers', access: need('suppliers.view'), module: 'suppliers' },
   { pattern: '/tax-rates', access: need('taxRates.view') },
 
   { pattern: '/stores', access: need('stores.view') },
   { pattern: '/stores/:id', access: need('stores.view') },
   { pattern: '/stores/:id/inventory', access: need('inventory.view') },
   { pattern: '/stores/:id/inventory/:productId', access: need('inventory.view') },
-  { pattern: '/stores/:id/prices', access: need('prices.view') },
-  { pattern: '/stores/:id/customers', access: need('customers.view') },
+  { pattern: '/stores/:id/prices', access: need('prices.view'), module: 'storePrices' },
+  { pattern: '/stores/:id/customers', access: need('customers.view'), module: 'customers' },
   { pattern: '/stores/:id/settings', access: need('stores.view'), note: 'Saving needs stores.update (checked on the page)' },
-  { pattern: '/stores/:id/shifts', access: 'authenticated', note: 'Cashiers see their own shifts; managers (shifts.review) see everyone' },
+  { pattern: '/stores/:id/shifts', access: 'authenticated', module: 'shifts', note: 'Cashiers see their own shifts; managers (shifts.review) see everyone' },
   { pattern: '/stores/:id/sales', access: need('stores.view'), note: 'Placeholder until Sales gets its own permission' },
   { pattern: '/stores/:id/purchases', access: need('stores.view'), note: 'Placeholder until Purchases gets its own permission' },
   { pattern: '/stores/:id/reports', access: need('stores.view'), note: 'Placeholder until Reports gets its own permission' },
@@ -89,10 +94,20 @@ export function policyFor(path: string): RoutePolicy | undefined {
   return best?.policy;
 }
 
-/** Can someone holding `can` open `path`? Unknown screens are denied. */
-export function canAccessPath(path: string, can: (permission: string) => boolean): boolean {
+/**
+ * Is the screen's product module missing for this company? `modules` is the list the API reports; `null`/`undefined`
+ * means "the API did not say" (an older server), which must never hide anything.
+ */
+export function isModuleBlocked(path: string, modules?: ReadonlySet<string> | null): boolean {
+  const m = policyFor(path)?.module;
+  return !!m && !!modules && !modules.has(m);
+}
+
+/** Can someone holding `can` open `path`? Unknown screens are denied; so are screens of a module the company lacks. */
+export function canAccessPath(path: string, can: (permission: string) => boolean, modules?: ReadonlySet<string> | null): boolean {
   const policy = policyFor(path);
   if (!policy) return false;
+  if (isModuleBlocked(path, modules)) return false;
   const a = policy.access;
   if (a === 'authenticated') return true;
   return 'permission' in a ? can(a.permission) : a.anyOf.some(can);

@@ -23,6 +23,11 @@ class ApiClient {
   private baseUrl: string;
   private defaultHeaders: HeadersInit;
   private token: string | null = null;
+  /**
+   * Called when an authenticated request is answered 401. It receives the token that was rejected and resolves to a
+   * working token (the request is then repeated once) or null (give up; the 401 is reported as before).
+   */
+  private unauthorizedHandler: ((rejectedToken: string) => Promise<string | null>) | null = null;
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl;
@@ -33,6 +38,30 @@ class ApiClient {
 
   setAuthToken(token: string): void {
     this.token = token;
+  }
+
+  setUnauthorizedHandler(handler: ((rejectedToken: string) => Promise<string | null>) | null): void {
+    this.unauthorizedHandler = handler;
+  }
+
+  /**
+   * fetch + one retry after a refresh. `makeInit` is called again for the retry so the headers carry the new token.
+   * Never retried for endpoints where a 401 means "wrong password" (retrying would count as a second failed attempt).
+   */
+  private async send(url: string, endpoint: string, makeInit: () => RequestInit): Promise<Response> {
+    const usedToken = this.token;
+    const response = await fetch(url, makeInit());
+    if (response.status !== 401 || !usedToken || !this.unauthorizedHandler || endpoint.includes('/auth/change-password')) return response;
+
+    let fresh: string | null = null;
+    try {
+      fresh = await this.unauthorizedHandler(usedToken);
+    } catch {
+      fresh = null;
+    }
+    if (!fresh) return response;
+    this.token = fresh;
+    return fetch(url, makeInit());
   }
 
   removeAuthToken(): void {
@@ -83,6 +112,8 @@ class ApiClient {
         status: data.status || 'error',
         message: data.message || `HTTP error! status: ${response.status}`,
         errors: data.errors,
+        errorCode: data.errorCode,
+        details: data.details,
       } as ApiError;
     }
 
@@ -94,10 +125,12 @@ class ApiClient {
    * the browser must add its own `multipart/form-data; boundary=...`.
    */
   async upload<T>(endpoint: string, formData: FormData): Promise<ApiResponse<T>> {
-    const headers = this.buildHeaders() as Record<string, string>;
-    delete headers['Content-Type'];
     try {
-      const response = await fetch(`${this.baseUrl}${endpoint}`, { method: 'POST', headers, body: formData, credentials: 'include' });
+      const response = await this.send(`${this.baseUrl}${endpoint}`, endpoint, () => {
+        const h = this.buildHeaders() as Record<string, string>;
+        delete h['Content-Type'];
+        return { method: 'POST', headers: h, body: formData, credentials: 'include' };
+      });
       return await this.handleResponse<T>(response);
     } catch (error) {
       if ((error as ApiError).status) throw error;
@@ -117,26 +150,20 @@ class ApiClient {
 
     const url = `${this.baseUrl}${endpoint}`;
 
-    const fetchOptions: RequestInit & { next?: NextFetchRequestConfig } = {
-      method,
-      headers: this.buildHeaders(headers),
-      credentials,
+    const makeInit = (): RequestInit & { next?: NextFetchRequestConfig } => {
+      const fetchOptions: RequestInit & { next?: NextFetchRequestConfig } = {
+        method,
+        headers: this.buildHeaders(headers),
+        credentials,
+      };
+      if (cache) fetchOptions.cache = cache;
+      if (next) fetchOptions.next = next;
+      if (body && method !== 'GET') fetchOptions.body = JSON.stringify(body);
+      return fetchOptions;
     };
 
-    if (cache) {
-      fetchOptions.cache = cache;
-    }
-
-    if (next) {
-      fetchOptions.next = next;
-    }
-
-    if (body && method !== 'GET') {
-      fetchOptions.body = JSON.stringify(body);
-    }
-
     try {
-      const response = await fetch(url, fetchOptions);
+      const response = await this.send(url, endpoint, makeInit);
       return this.handleResponse<T>(response);
     } catch (error) {
       if ((error as ApiError).status) {

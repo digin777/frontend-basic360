@@ -12,6 +12,7 @@ import {
   RECEIPT_FORMATS, buildReceiptHtml, normalizeReceiptConfig, sampleReceiptOrder,
   type ReceiptConfig, type ReceiptFormat, type ReceiptRegistration,
 } from '@/lib/receiptRenderer';
+import { SectionFooter } from './SectionFooter';
 import { ReceiptPreview } from './ReceiptPreview';
 import type { Store } from '@/types';
 import { Check, Plus, Trash2, Receipt as ReceiptIcon } from 'lucide-react';
@@ -91,7 +92,7 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
 
   const toggle = (key: 'showTaxSummary' | 'showAmountInWords' | 'showCashier' | 'showPayMode', label: string) => (
     <label className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-300">
-      <input type="checkbox" checked={form[key]} onChange={(e) => set(key, e.target.checked)} /> {label}
+      <input type="checkbox" className="h-4 w-4 rounded accent-primary-600" checked={form[key]} onChange={(e) => set(key, e.target.checked)} /> {label}
     </label>
   );
 
@@ -116,10 +117,10 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
                 className={`text-left rounded-2xl border-2 p-3 transition-colors ${active ? 'border-primary-500 bg-primary-500/5' : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300'}`}
               >
                 <div className="h-[250px] overflow-hidden flex justify-center">
-                  <ReceiptPreview html={htmlFor(f.value)} widthMm={paper} scale={paper === 80 ? 0.62 : 0.8} maxHeight={400} />
+                  <ReceiptPreview html={htmlFor(f.value)} widthMm={paper} scale={paper === 80 ? 0.62 : 0.8} maxHeight={400} fit />
                 </div>
                 <div className="mt-3 flex items-start gap-2">
-                  <span className={`mt-0.5 h-4 w-4 rounded-full flex items-center justify-center border ${active ? 'bg-primary-500 border-primary-500 text-white' : 'border-neutral-300'}`}>
+                  <span className={`mt-0.5 h-4 w-4 flex-shrink-0 rounded-full flex items-center justify-center border ${active ? 'bg-primary-500 border-primary-500 text-white' : 'border-neutral-300'}`}>
                     {active && <Check className="h-3 w-3" />}
                   </span>
                   <span>
@@ -132,7 +133,7 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
           })}
         </div>
 
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-8">
+        <div className="mt-6 grid grid-cols-1 xl:grid-cols-[1fr_auto] gap-8">
           {/* 2. Details */}
           <div className="space-y-5 min-w-0">
             <div>
@@ -163,7 +164,7 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
               <p className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Registration numbers (GSTIN, FSSAI, VAT no…)</p>
               <div className="space-y-2">
                 {form.registrations.map((r, i) => (
-                  <div key={i} className="grid grid-cols-[8rem_1fr_auto] gap-2 items-center">
+                  <div key={i} className="grid grid-cols-[6rem_1fr_auto] sm:grid-cols-[8rem_1fr_auto] gap-2 items-center">
                     <Input aria-label="Label" placeholder="GSTIN" value={r.label} maxLength={20} onChange={(e) => setReg(i, { label: e.target.value })} />
                     <Input aria-label="Number" placeholder="32AAATL1070D2ZA" value={r.value} maxLength={40} onChange={(e) => setReg(i, { value: e.target.value })} />
                     <Button type="button" variant="ghost" size="sm" aria-label="Remove number" onClick={() => set('registrations', form.registrations.filter((_, idx) => idx !== i))}>
@@ -217,7 +218,7 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
           </div>
 
           {/* 3. Live sample */}
-          <div className="lg:sticky lg:top-20 self-start">
+          <div className="min-w-0 xl:sticky xl:top-20 self-start">
             <div className="flex items-center justify-between mb-2">
               <p className="flex items-center gap-1.5 text-sm font-medium text-neutral-700 dark:text-neutral-300"><ReceiptIcon className="h-4 w-4" /> Final print</p>
               <div className="inline-flex rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden text-xs" role="group" aria-label="Paper width">
@@ -230,23 +231,17 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
               </div>
             </div>
             <label className="mb-2 flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
-              <input type="checkbox" checked={previewInclusive} onChange={(e) => setPreviewInclusive(e.target.checked)} />
+              <input type="checkbox" className="h-4 w-4 rounded accent-primary-600" checked={previewInclusive} onChange={(e) => setPreviewInclusive(e.target.checked)} />
               Preview with tax-inclusive prices
             </label>
-            <ReceiptPreview html={mainHtml} widthMm={paper} />
+            <ReceiptPreview html={mainHtml} widthMm={paper} fit />
             <p className="mt-2 text-xs text-neutral-500 max-w-[20rem]">
               Sample data in {currency}. The cashier name, amounts and bill numbers come from each real sale; paper width and printer are chosen on the POS terminal.
             </p>
           </div>
         </div>
 
-        {!readOnly && (
-          <div className="mt-6 flex items-center justify-end gap-3 border-t border-neutral-200 dark:border-neutral-700 pt-4">
-            {dirty && <span className="text-xs text-warning-600 mr-auto">Unsaved changes</span>}
-            <Button variant="ghost" type="button" onClick={() => setForm(toForm(saved))} disabled={!dirty || saving}>Discard</Button>
-            <Button type="button" onClick={save} isLoading={saving} disabled={!dirty}>Save bill format</Button>
-          </div>
-        )}
+        {!readOnly && <SectionFooter dirty={dirty} saving={saving} onDiscard={() => setForm(toForm(saved))} onSave={save} saveLabel="Save bill format" />}
       </CardContent>
     </Card>
   );

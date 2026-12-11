@@ -2,6 +2,7 @@
 
 import { CURRENCIES } from '@/lib/currency';
 import { useState, useEffect, useCallback } from 'react';
+import { StoreScopeNotice } from '@/components/access/StoreScopeNotice';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -319,6 +320,8 @@ export default function StoresPage() {
           </Button>
         )}
       </div>
+
+      <StoreScopeNotice />
 
       {!canCreate && !canUpdate && !canDelete && <ReadOnlyNotice what="stores" />}
 

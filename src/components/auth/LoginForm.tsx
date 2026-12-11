@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -34,6 +34,11 @@ export const LoginForm = ({
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [show2FA, setShow2FA] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Sent here by the app when the server ended the session (signed out elsewhere, password changed, account deactivated, expired).
+  const [sessionEnded, setSessionEnded] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('reason') === 'session-expired') setSessionEnded(true);
+  }, []);
   const { tenantSlug } = useTenant();
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -101,7 +106,12 @@ export const LoginForm = ({
       />
 
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-5">
+        {sessionEnded && (
+          <p role="status" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+            Your session ended. Please sign in again.
+          </p>
+        )}
+        <form method="post" onSubmit={handleSubmit} className="space-y-5">
           <Input
             label="Email address"
             name="email"

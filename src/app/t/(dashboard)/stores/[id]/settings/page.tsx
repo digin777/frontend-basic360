@@ -16,7 +16,9 @@ import { getErrorMessage } from '@/lib/api/index';
 import { CURRENCIES } from '@/lib/currency';
 import { useStore } from '@/context/StoreContext';
 import { BillFormatSettings } from '@/components/stores/BillFormatSettings';
+import { SectionFooter } from '@/components/stores/SectionFooter';
 import { useCanManage } from '@/hooks/useCanManage';
+import { usePermissions } from '@/context/PermissionsContext';
 import type { Store, TaxRateListItem, UpdateStoreData } from '@/types';
 import { ArrowLeft, Star } from 'lucide-react';
 
@@ -84,13 +86,7 @@ function Section({ title, description, dirty, saving, readOnly, onSave, onReset,
       <CardHeader title={title} description={description} />
       <CardContent>
         <div className="space-y-4">{children}</div>
-        {!readOnly && (
-          <div className="mt-6 flex items-center justify-end gap-3 border-t border-neutral-200 dark:border-neutral-700 pt-4">
-            {dirty && <span className="text-xs text-warning-600 mr-auto">Unsaved changes</span>}
-            <Button variant="ghost" onClick={onReset} disabled={!dirty || saving}>Discard</Button>
-            <Button onClick={onSave} isLoading={saving} disabled={!dirty}>Save changes</Button>
-          </div>
-        )}
+        {!readOnly && <SectionFooter dirty={dirty} saving={saving} onDiscard={onReset} onSave={onSave} />}
       </CardContent>
     </Card>
   );
@@ -126,13 +122,7 @@ function DrawerPolicy({ store, readOnly, onSaved }: { store: Store; readOnly: bo
           disabled={readOnly}
           onChange={setValue}
         />
-        {!readOnly && (
-          <div className="mt-6 flex items-center justify-end gap-3 border-t border-neutral-200 dark:border-neutral-700 pt-4">
-            {value !== saved && <span className="text-xs text-warning-600 mr-auto">Unsaved changes</span>}
-            <Button variant="ghost" onClick={() => setValue(saved)} disabled={value === saved || saving}>Discard</Button>
-            <Button onClick={save} isLoading={saving} disabled={value === saved}>Save changes</Button>
-          </div>
-        )}
+        {!readOnly && <SectionFooter dirty={value !== saved} saving={saving} onDiscard={() => setValue(saved)} onSave={save} />}
       </CardContent>
     </Card>
   );
@@ -141,7 +131,7 @@ function DrawerPolicy({ store, readOnly, onSaved }: { store: Store; readOnly: bo
 function Toggle({ label, hint, checked, disabled, onChange }: { label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className={`flex items-start gap-3 rounded-xl border border-neutral-200 dark:border-neutral-700 p-3 ${disabled ? 'opacity-60' : 'cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-800/50'}`}>
-      <input type="checkbox" className="mt-1" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="mt-1 h-4 w-4 flex-shrink-0 rounded accent-primary-600" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>
         <span className="block text-sm font-medium text-neutral-900 dark:text-white">{label}</span>
         {hint && <span className="block text-xs text-neutral-500">{hint}</span>}
@@ -154,6 +144,7 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
   const { id } = use(params);
   const { success, error: showError } = useToast();
   const canManage = useCanManage('stores.manage');
+  const { moduleEnabled } = usePermissions();
 
   const [store, setStore] = useState<Store | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
@@ -345,7 +336,7 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
             <div className="sm:col-span-2">
               <label htmlFor="description" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Description</label>
               <textarea id="description" rows={3} value={form.description} onChange={(e) => set('description', e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500" />
+                className="w-full px-3 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 resize-y" />
             </div>
           </div>
         </Section>
@@ -383,16 +374,16 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
               <div key={d} className="grid grid-cols-[6rem_1fr] sm:grid-cols-[8rem_auto_1fr] items-center gap-3">
                 <span className="text-sm font-medium capitalize text-neutral-900 dark:text-white">{d}</span>
                 <label className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
-                  <input type="checkbox" checked={hours[d].closed} onChange={(e) => setHours((p) => ({ ...p, [d]: { ...p[d], closed: e.target.checked } }))} /> Closed
+                  <input type="checkbox" className="h-4 w-4 rounded accent-primary-600" checked={hours[d].closed} onChange={(e) => setHours((p) => ({ ...p, [d]: { ...p[d], closed: e.target.checked } }))} /> Closed
                 </label>
                 <div className={`flex items-center gap-2 col-span-2 sm:col-span-1 ${hours[d].closed ? 'opacity-40' : ''}`}>
                   <input type="time" aria-label={`${d} opens`} disabled={hours[d].closed} value={hours[d].open}
                     onChange={(e) => setHours((p) => ({ ...p, [d]: { ...p[d], open: e.target.value } }))}
-                    className="px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm" />
-                  <span className="text-neutral-400">to</span>
+                    className="min-w-0 flex-1 sm:flex-none px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 disabled:cursor-not-allowed" />
+                  <span className="text-neutral-400 flex-shrink-0">to</span>
                   <input type="time" aria-label={`${d} closes`} disabled={hours[d].closed} value={hours[d].close}
                     onChange={(e) => setHours((p) => ({ ...p, [d]: { ...p[d], close: e.target.value } }))}
-                    className="px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm" />
+                    className="min-w-0 flex-1 sm:flex-none px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 disabled:cursor-not-allowed" />
                 </div>
               </div>
             ))}
@@ -424,7 +415,8 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
           </div>
         </Section>
 
-        <DrawerPolicy store={store} readOnly={readOnly} onSaved={hydrate} />
+        {/* The rule needs the Shifts & cash drawer module: without it there is no way to open a drawer */}
+        {moduleEnabled('shifts') && <DrawerPolicy store={store} readOnly={readOnly} onSaved={hydrate} />}
 
         <BillFormatSettings store={store} currency={store.currency ?? 'USD'} readOnly={readOnly} onSaved={hydrate} />
 

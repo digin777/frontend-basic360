@@ -534,6 +534,9 @@ export interface ApiError {
   status: 'fail' | 'error';
   message: string;
   errors?: Record<string, string[]>;
+  /** Machine-readable reason, e.g. MODULE_NOT_ENABLED. */
+  errorCode?: string;
+  details?: Record<string, unknown>;
   stack?: string;
 }
 

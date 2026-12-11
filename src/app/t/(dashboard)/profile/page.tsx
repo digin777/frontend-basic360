@@ -164,8 +164,8 @@ export default function ProfilePage() {
 
     setPasswordLoading(true);
     try {
-      const freshToken = await authService.changePassword(passwordData);
-      if (freshToken) await replaceAccessToken(freshToken); // keep this device signed in; other devices are signed out
+      const freshSession = await authService.changePassword(passwordData);
+      if (freshSession) await replaceAccessToken(freshSession); // keep this device signed in; other devices are signed out
       success('Password changed', 'Your password has been updated successfully');
       setIsChangingPassword(false);
       setPasswordData({

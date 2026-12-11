@@ -29,7 +29,7 @@ export default function MarketingForgotPasswordPage() {
       <Card variant="elevated" className="w-full max-w-md">
         <CardHeader title="Reset your password" description="First, tell us which workspace your account belongs to." />
         <CardContent>
-          <form onSubmit={go} noValidate className="space-y-5">
+          <form method="post" onSubmit={go} noValidate className="space-y-5">
             <Input label="Workspace" name="slug" value={slug} onChange={(e) => { setSlug(e.target.value); setError(''); }}
               error={error} placeholder="acme" leftIcon={<Globe className="h-5 w-5" />} helperText="The first part of your address: acme.basic360.app" required />
             <Button type="submit" fullWidth>Continue</Button>

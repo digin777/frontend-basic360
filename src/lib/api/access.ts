@@ -26,6 +26,12 @@ export interface AccessRole {
   createdAt: string;
 }
 
+/** Where a person may work: every store, or exactly these stores (possibly none yet). */
+export interface StoreAccess {
+  scope: 'all' | 'assigned';
+  storeIds: string[];
+}
+
 export interface AccessUser {
   id: string;
   email: string;
@@ -38,12 +44,18 @@ export interface AccessUser {
   lastLoginAt: string | null;
   createdAt: string;
   roles: Array<{ id: string; name: string; arn: string; isSystem: boolean }>;
+  /** Absent on an older API: treat as every store. */
+  storeAccess?: StoreAccess;
 }
 
 export interface MyAccess {
   isOwner: boolean;
   all: boolean;
   permissions: string[];
+  /** The modules this company has. Absent on an older API: treat everything as enabled. */
+  modules?: string[];
+  /** Which stores the caller may work in. Absent on an older API: every store. */
+  storeAccess?: StoreAccess;
 }
 
 export interface UserList {
@@ -69,10 +81,13 @@ export const accessApi = {
   listUsers: (params?: { page?: number; limit?: number; search?: string; status?: string }): Promise<ApiResponse<UserList>> =>
     apiClient.get(`${base}/users${buildQuery({ ...params })}`),
   /** With `sendInvite` the person is emailed instructions to choose their own password and no `password` is needed. */
-  createUser: (body: { email: string; firstName: string; lastName?: string; password?: string; sendInvite?: boolean; roleIds: string[] }): Promise<ApiResponse<{ user: AccessUser; invitation?: { requested: boolean; sent: boolean } }>> =>
+  createUser: (body: { email: string; firstName: string; lastName?: string; password?: string; sendInvite?: boolean; roleIds: string[]; storeScope?: 'all' | 'assigned'; storeIds?: string[] }): Promise<ApiResponse<{ user: AccessUser; invitation?: { requested: boolean; sent: boolean } }>> =>
     apiClient.post(`${base}/users`, body),
   updateUser: (id: string, body: { firstName?: string; lastName?: string; isActive?: boolean }): Promise<ApiResponse<{ user: AccessUser }>> =>
     apiClient.put(`${base}/users/${id}`, body),
+  /** Replace a person's store access. Takes effect on their next request. */
+  setUserStores: (id: string, body: { scope: 'all' | 'assigned'; storeIds?: string[] }): Promise<ApiResponse<{ user: AccessUser }>> =>
+    apiClient.put(`${base}/users/${id}/stores`, body),
   setUserRoles: (id: string, roleIds: string[]): Promise<ApiResponse<{ user: AccessUser }>> =>
     apiClient.put(`${base}/users/${id}/roles`, { roleIds }),
   resetPassword: (id: string, password: string): Promise<ApiResponse<unknown>> =>

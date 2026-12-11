@@ -217,7 +217,7 @@ export default function InvitationPage() {
           </div>
 
           <CardContent>
-            <form onSubmit={handleAccept} className="space-y-5">
+            <form method="post" onSubmit={handleAccept} className="space-y-5">
               <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-6">
                 Create your account to join the organization. You&apos;ll be able to access 
                 all the features and collaborate with your team.
