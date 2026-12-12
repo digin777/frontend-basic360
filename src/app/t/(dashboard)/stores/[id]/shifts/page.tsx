@@ -1,7 +1,7 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
-import { Clock, Wallet } from 'lucide-react';
+import { CalendarDays, Clock, Repeat, ShieldCheck, Timer, Wallet } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -11,9 +11,14 @@ import { Select } from '@/components/ui/Select';
 import { TableSkeleton } from '@/components/ui/Loading';
 import { useToast } from '@/components/ui/Toast';
 import { useCanManage } from '@/hooks/useCanManage';
+import { ApprovalsPanel } from '@/components/shifts/ApprovalsPanel';
+import { PatternsPanel } from '@/components/shifts/PatternsPanel';
+import { SchedulePanel } from '@/components/shifts/SchedulePanel';
+import { ShiftTypesPanel } from '@/components/shifts/ShiftTypesPanel';
 import { formatMoney } from '@/lib/currency';
 import { getErrorMessage } from '@/lib/api/index';
 import { shiftApi, type DrawerRow, type ShiftRow } from '@/lib/api/shifts';
+import { shiftScheduleApi } from '@/lib/api/shiftSchedule';
 import type { PaginationMeta } from '@/lib/api/pagination';
 
 const PAGE_SIZE = 20;
@@ -27,6 +32,12 @@ const DRAWER_STATUS: Record<string, { label: string; variant: BadgeVariant }> = 
   open: { label: 'Open', variant: 'success' },
   closed: { label: 'Needs review', variant: 'warning' },
   reconciled: { label: 'Reconciled', variant: 'info' },
+};
+
+// Only the cases a manager may want to look at: normal scheduled or exempt shifts stay unmarked.
+const SCHEDULE_FLAG: Record<string, { label: string; variant: BadgeVariant }> = {
+  unscheduled: { label: 'Outside schedule', variant: 'warning' },
+  approved: { label: 'Approved clock-in', variant: 'info' },
 };
 
 const dateTime = (iso: string | null) =>
@@ -44,8 +55,15 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
   const { id: storeId } = use(params);
   const { success, error: showError } = useToast();
   const canManage = useCanManage('shifts.review');
+  const canPlan = useCanManage('shifts.schedule');
+  const canApprove = useCanManage('shifts.approve');
+  // Planning is for people who plan; reading the roster is also open to those who review shifts.
+  const canSeeRoster = canPlan || canManage;
 
-  const [tab, setTab] = useState<'shifts' | 'drawers'>('drawers');
+  type Tab = 'shifts' | 'drawers' | 'schedule' | 'patterns' | 'types' | 'approvals';
+  const [tab, setTab] = useState<Tab>('drawers');
+  const [pending, setPending] = useState(0);
+  const [rosterVersion, setRosterVersion] = useState(0);
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
@@ -56,7 +74,10 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const listTab = tab === 'shifts' || tab === 'drawers';
+
   const load = useCallback(async (silent = false) => {
+    if (!listTab) { setIsLoading(false); return; }
     if (!silent) setIsLoading(true);
     try {
       if (tab === 'shifts') {
@@ -73,7 +94,7 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
     } finally {
       setIsLoading(false);
     }
-  }, [storeId, tab, page, status, showError]);
+  }, [storeId, tab, listTab, page, status, showError]);
 
   useEffect(() => {
     void load();
@@ -87,7 +108,22 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
     return () => clearInterval(timer);
   }, [hasOpenDrawer, load]);
 
-  const switchTab = (t: 'shifts' | 'drawers') => {
+  // Keep the "waiting" count on the Approvals tab current from any tab, so a manager notices a request without opening it.
+  useEffect(() => {
+    if (!canApprove || tab === 'approvals') return;
+    let live = true;
+    const poll = async () => {
+      try {
+        const res = await shiftScheduleApi.listRequests(storeId, 'pending');
+        if (live) setPending(res.data?.requests.length ?? 0);
+      } catch { /* the badge is a convenience: stay quiet */ }
+    };
+    void poll();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void poll(); }, 30_000);
+    return () => { live = false; clearInterval(t); };
+  }, [canApprove, tab, storeId]);
+
+  const switchTab = (t: Tab) => {
     setTab(t);
     setStatus('');
     setPage(1);
@@ -122,7 +158,7 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
     }
   };
 
-  const tabBtn = (t: 'shifts' | 'drawers', label: string, Icon: typeof Clock) => (
+  const tabBtn = (t: Tab, label: string, Icon: typeof Clock, count = 0) => (
     <button
       type="button"
       onClick={() => switchTab(t)}
@@ -134,6 +170,7 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
     >
       <Icon className="h-4 w-4" />
       {label}
+      {count > 0 && <span className="ml-1 rounded-full bg-warning-500 px-1.5 text-xs font-semibold text-white" aria-label={`${count} waiting`}>{count}</span>}
     </button>
   );
 
@@ -151,11 +188,15 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
       <Card>
         <CardContent>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {tabBtn('drawers', 'Cash drawers', Wallet)}
               {tabBtn('shifts', 'Shifts', Clock)}
+              {canSeeRoster && tabBtn('schedule', 'Schedule', CalendarDays)}
+              {canSeeRoster && tabBtn('patterns', 'Weekly patterns', Repeat)}
+              {canSeeRoster && tabBtn('types', 'Shift types', Timer)}
+              {canApprove && tabBtn('approvals', 'Approvals', ShieldCheck, pending)}
             </div>
-            <div className="sm:w-48">
+            {listTab && <div className="sm:w-48">
               <Select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
                 <option value="">All statuses</option>
                 {tab === 'shifts' ? (
@@ -171,14 +212,22 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
                   </>
                 )}
               </Select>
-            </div>
+            </div>}
           </div>
         </CardContent>
       </Card>
 
       <Card>
         <CardContent className="p-0">
-          {isLoading ? (
+          {tab === 'schedule' ? (
+            <SchedulePanel storeId={storeId} canPlan={canPlan} refreshKey={rosterVersion} />
+          ) : tab === 'patterns' ? (
+            <PatternsPanel storeId={storeId} canManage={canPlan} refreshKey={rosterVersion} onChanged={() => setRosterVersion((v) => v + 1)} />
+          ) : tab === 'types' ? (
+            <ShiftTypesPanel storeId={storeId} canManage={canPlan} onChanged={() => setRosterVersion((v) => v + 1)} />
+          ) : tab === 'approvals' ? (
+            <ApprovalsPanel storeId={storeId} onPendingChange={setPending} />
+          ) : isLoading ? (
             <div className="p-6"><TableSkeleton rows={5} columns={6} /></div>
           ) : tab === 'shifts' ? (
             shifts.length === 0 ? empty('No shifts yet. They appear when cashiers clock in at the POS.') : (
@@ -206,7 +255,14 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
                           <td className="px-6 py-4 text-sm text-neutral-700 dark:text-neutral-300">{s.cashierName ?? '—'}</td>
                           <td className="px-6 py-4 text-sm text-neutral-500 hidden md:table-cell">{dateTime(s.clockInTime)}</td>
                           <td className="px-6 py-4 text-sm text-neutral-500 hidden md:table-cell">{duration(s.clockInTime, s.clockOutTime)}</td>
-                          <td className="px-6 py-4"><Badge variant={st.variant} size="sm">{st.label}</Badge></td>
+                          <td className="px-6 py-4">
+                            <div className="flex flex-wrap gap-1">
+                              <Badge variant={st.variant} size="sm">{st.label}</Badge>
+                              {s.scheduleStatus && SCHEDULE_FLAG[s.scheduleStatus] && (
+                                <Badge variant={SCHEDULE_FLAG[s.scheduleStatus].variant} size="sm">{SCHEDULE_FLAG[s.scheduleStatus].label}</Badge>
+                              )}
+                            </div>
+                          </td>
                           {canManage && (
                             <td className="px-6 py-4 text-right">
                               {s.status === 'active' && (
@@ -271,7 +327,7 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
               </table>
             </div>
           )}
-          <Pagination pagination={pagination} onPageChange={setPage} />
+          {listTab && <Pagination pagination={pagination} onPageChange={setPage} />}
         </CardContent>
       </Card>
 

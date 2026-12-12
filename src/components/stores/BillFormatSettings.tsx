@@ -9,8 +9,8 @@ import { useToast } from '@/components/ui/Toast';
 import { storeApi } from '@/lib/api/stores';
 import { getErrorMessage } from '@/lib/api/index';
 import {
-  RECEIPT_FORMATS, buildReceiptHtml, normalizeReceiptConfig, sampleReceiptOrder,
-  type ReceiptConfig, type ReceiptFormat, type ReceiptRegistration,
+  PAPER_SIZES, RECEIPT_FORMATS, buildReceiptHtml, isPaperId, normalizeReceiptConfig, paperSpec, sampleReceiptOrder,
+  type PaperId, type ReceiptConfig, type ReceiptFormat, type ReceiptRegistration,
 } from '@/lib/receiptRenderer';
 import { SectionFooter } from './SectionFooter';
 import { ReceiptPreview } from './ReceiptPreview';
@@ -57,7 +57,11 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
     [store.settings],
   );
   const [form, setForm] = useState<FormState>(() => toForm(saved));
-  const [paper, setPaper] = useState<58 | 80>(80);
+  // The paper size is part of the saved bill format: every POS terminal at this store prints on it.
+  const paper: PaperId = form.paper ?? '80mm';
+  const setPaper = (id: PaperId) => set('paper', id);
+  const paperInfo = paperSpec(paper);
+  const sheet = paperInfo.kind === 'sheet';
   // Preview only: shows how a bill looks when item prices already include the tax. Set per tax rate ("Tax included in price").
   const [previewInclusive, setPreviewInclusive] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -68,7 +72,7 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
   const storeName = store.displayName || store.name;
 
   const htmlFor = (format: ReceiptFormat) =>
-    buildReceiptHtml(order, { storeName, cashierName: 'Cashier', paperWidthMm: paper, tendered: undefined }, { ...config, format });
+    buildReceiptHtml(order, { storeName, cashierName: 'Cashier', paper, tendered: undefined }, { ...config, format });
   const mainHtml = useMemo(() => htmlFor(config.format), [config, order, paper, storeName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((p) => ({ ...p, [key]: value }));
@@ -104,6 +108,21 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
       />
       <CardContent>
         {/* 1. Layout choice with live samples */}
+        {sheet ? (
+          <div className="flex flex-col sm:flex-row gap-4 rounded-2xl border-2 border-primary-500 bg-primary-500/5 p-3">
+            <div className="h-[250px] sm:w-64 flex-shrink-0 overflow-hidden flex justify-center">
+              <ReceiptPreview html={mainHtml} widthMm={paperInfo.widthMm} scale={0.5} maxHeight={600} fit />
+            </div>
+            <div className="text-sm">
+              <p className="font-semibold text-neutral-900 dark:text-white">Tax invoice ({paperInfo.label})</p>
+              <p className="mt-1 text-xs text-neutral-500">
+                Sheets print a full invoice with an item table, tax summary, totals and signature lines. It uses the business
+                details, tax labels and footer below. The receipt layouts above are for thermal rolls, so they don&apos;t apply to
+                this paper size.
+              </p>
+            </div>
+          </div>
+        ) : (
         <div role="radiogroup" aria-label="Bill layout" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {RECEIPT_FORMATS.map((f) => {
             const active = config.format === f.value;
@@ -117,7 +136,7 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
                 className={`text-left rounded-2xl border-2 p-3 transition-colors ${active ? 'border-primary-500 bg-primary-500/5' : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300'}`}
               >
                 <div className="h-[250px] overflow-hidden flex justify-center">
-                  <ReceiptPreview html={htmlFor(f.value)} widthMm={paper} scale={paper === 80 ? 0.62 : 0.8} maxHeight={400} fit />
+                  <ReceiptPreview html={htmlFor(f.value)} widthMm={paperInfo.widthMm} scale={Math.min(0.8, 190 / (paperInfo.widthMm * 3.78))} maxHeight={400} fit />
                 </div>
                 <div className="mt-3 flex items-start gap-2">
                   <span className={`mt-0.5 h-4 w-4 flex-shrink-0 rounded-full flex items-center justify-center border ${active ? 'bg-primary-500 border-primary-500 text-white' : 'border-neutral-300'}`}>
@@ -132,6 +151,8 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
             );
           })}
         </div>
+
+        )}
 
         <div className="mt-6 grid grid-cols-1 xl:grid-cols-[1fr_auto] gap-8">
           {/* 2. Details */}
@@ -221,22 +242,24 @@ export function BillFormatSettings({ store, currency, readOnly, onSaved }: Props
           <div className="min-w-0 xl:sticky xl:top-20 self-start">
             <div className="flex items-center justify-between mb-2">
               <p className="flex items-center gap-1.5 text-sm font-medium text-neutral-700 dark:text-neutral-300"><ReceiptIcon className="h-4 w-4" /> Final print</p>
-              <div className="inline-flex rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden text-xs" role="group" aria-label="Paper width">
-                {([80, 58] as const).map((w) => (
-                  <button key={w} type="button" aria-pressed={paper === w} onClick={() => setPaper(w)}
-                    className={`px-2.5 py-1 ${paper === w ? 'bg-primary-500 text-white' : 'bg-white dark:bg-neutral-800 text-neutral-600'}`}>
-                    {w} mm
-                  </button>
+              <select
+                aria-label="Paper size"
+                value={paper}
+                onChange={(e) => isPaperId(e.target.value) && setPaper(e.target.value)}
+                className="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-2 py-1 text-xs text-neutral-700 dark:text-neutral-200 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+              >
+                {PAPER_SIZES.map((p) => (
+                  <option key={p.id} value={p.id}>{p.label}</option>
                 ))}
-              </div>
+              </select>
             </div>
             <label className="mb-2 flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
               <input type="checkbox" className="h-4 w-4 rounded accent-primary-600" checked={previewInclusive} onChange={(e) => setPreviewInclusive(e.target.checked)} />
               Preview with tax-inclusive prices
             </label>
-            <ReceiptPreview html={mainHtml} widthMm={paper} fit />
+            <ReceiptPreview html={mainHtml} widthMm={paperInfo.widthMm} fit />
             <p className="mt-2 text-xs text-neutral-500 max-w-[20rem]">
-              Sample data in {currency}. The cashier name, amounts and bill numbers come from each real sale; paper width and printer are chosen on the POS terminal.
+              Sample data in {currency}. The cashier name, amounts and bill numbers come from each real sale; every POS terminal at this store prints on the paper size chosen here; the printer is chosen on each terminal.
             </p>
           </div>
         </div>

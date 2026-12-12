@@ -114,6 +114,8 @@ class ApiClient {
         errors: data.errors,
         errorCode: data.errorCode,
         details: data.details,
+        // Some refusals carry a useful body (for example the list of clashing shifts).
+        data: data.data,
       } as ApiError;
     }
 

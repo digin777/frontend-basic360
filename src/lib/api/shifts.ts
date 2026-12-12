@@ -12,6 +12,8 @@ export interface ShiftRow {
   clockOutTime: string | null;
   transactionCount: number | null;
   totalSalesInCents: number | null;
+  /** How the clock-in related to the schedule: scheduled, exempt, approved or unscheduled. Absent or null when the store has no shift rules. */
+  scheduleStatus?: string | null;
 }
 
 export interface DrawerRow {

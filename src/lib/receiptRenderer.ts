@@ -15,6 +15,48 @@ export const RECEIPT_FORMATS: Array<{ value: ReceiptFormat; label: string; descr
   { value: 'minimal', label: 'Minimal', description: 'Shortest bill: items and total only. Saves paper.' },
 ];
 
+// ---------------------------------------------------------------------------
+// Paper sizes
+// ---------------------------------------------------------------------------
+
+export type PaperId = '58mm' | '80mm' | '4inch' | 'a6' | 'a5' | 'a4';
+
+export interface PaperSpec {
+  id: PaperId;
+  label: string;
+  widthMm: number;
+  /** Page height for cut sheets; null for continuous rolls (the bill sets its own length). */
+  heightMm: number | null;
+  /** 'roll' = thermal roll (receipt layouts). 'sheet' = cut sheet (full tax-invoice layout). */
+  kind: 'roll' | 'sheet';
+  /** Base text size in CSS px. */
+  fontPx: number;
+  /** Page padding in mm (sheets only). */
+  marginMm: number;
+}
+
+export const PAPER_SIZES: PaperSpec[] = [
+  { id: '58mm', label: '58 mm thermal', widthMm: 58, heightMm: null, kind: 'roll', fontPx: 11, marginMm: 3 },
+  { id: '80mm', label: '80 mm thermal', widthMm: 80, heightMm: null, kind: 'roll', fontPx: 12, marginMm: 3 },
+  { id: '4inch', label: '4 inch thermal', widthMm: 104, heightMm: null, kind: 'roll', fontPx: 13, marginMm: 4 },
+  { id: 'a6', label: 'A6 sheet (105 × 148 mm)', widthMm: 105, heightMm: 148, kind: 'sheet', fontPx: 11, marginMm: 7 },
+  { id: 'a5', label: 'A5 sheet (148 × 210 mm)', widthMm: 148, heightMm: 210, kind: 'sheet', fontPx: 12, marginMm: 10 },
+  { id: 'a4', label: 'A4 sheet (210 × 297 mm)', widthMm: 210, heightMm: 297, kind: 'sheet', fontPx: 13, marginMm: 14 },
+];
+
+export const DEFAULT_PAPER: PaperId = '80mm';
+
+export const isPaperId = (v: unknown): v is PaperId => PAPER_SIZES.some((p) => p.id === v);
+
+export function paperSpec(id: unknown): PaperSpec {
+  return PAPER_SIZES.find((p) => p.id === id) ?? PAPER_SIZES.find((p) => p.id === DEFAULT_PAPER)!;
+}
+
+/** Older callers (and saved settings) only know a width in mm: 58 stays 58 mm, anything else is 80 mm. */
+export function paperFromWidth(widthMm: unknown): PaperId {
+  return widthMm === 58 ? '58mm' : '80mm';
+}
+
 export interface ReceiptRegistration {
   label: string;
   value: string;
@@ -22,6 +64,11 @@ export interface ReceiptRegistration {
 
 /** What a store chooses. Stored in the store's `settings.receipt`. */
 export interface ReceiptConfig {
+  /**
+   * Paper this store's bills print on, chosen by the admin in Store settings. When set it wins over whatever a POS
+   * terminal has configured, so every terminal prints the store's size. `null` = not chosen: each terminal decides.
+   */
+  paper: PaperId | null;
   format: ReceiptFormat;
   /** Printed as the bill title; falls back to the store name. */
   businessName: string;
@@ -48,6 +95,7 @@ export interface ReceiptConfig {
 }
 
 export const DEFAULT_RECEIPT_CONFIG: ReceiptConfig = {
+  paper: null,
   format: 'compact',
   businessName: '',
   outletTitle: '',
@@ -78,6 +126,7 @@ export function normalizeReceiptConfig(raw: unknown): ReceiptConfig {
   const regs = Array.isArray(r.registrations) ? r.registrations : [];
   const addr = Array.isArray(r.addressLines) ? r.addressLines : [];
   return {
+    paper: isPaperId(r.paper) ? r.paper : null,
     format,
     businessName: str(r.businessName, 100),
     outletTitle: str(r.outletTitle, 80),
@@ -136,7 +185,10 @@ export interface ReceiptContext {
   cashierName: string;
   tendered?: number;
   change?: number;
-  paperWidthMm: 58 | 80;
+  /** Paper the bill prints on. Wins over `paperWidthMm`. */
+  paper?: PaperId;
+  /** Roll width in mm. Kept so older callers keep working: 58 = 58 mm, anything else = 80 mm. */
+  paperWidthMm?: number;
   /** Extra header / footer lines configured on this terminal (used when the store sets none). */
   headerFallback?: string;
   footerFallback?: string;
@@ -378,17 +430,30 @@ function prepare(order: ReceiptOrder, ctx: ReceiptContext, rawConfig: unknown): 
 const pct = (n: number) => `${(Math.round(n * 100) / 100).toFixed(2)}`;
 const lines = (arr: string[], cls = 'c') => arr.map((l) => `<div class="${cls}">${esc(l)}</div>`).join('');
 
+/** The paper this bill is for: an explicit `paper`, else the legacy width. */
+/** The paper this bill is for: the store's configured paper first, else the terminal's, else the legacy width. */
+const paperOf = (ctx: ReceiptContext, config?: ReceiptConfig): PaperSpec =>
+  paperSpec(config?.paper ?? ctx.paper ?? paperFromWidth(ctx.paperWidthMm));
+
 function shell(p: Prepared, css: string, body: string): string {
-  const w = p.ctx.paperWidthMm;
+  const paper = paperOf(p.ctx, p.config);
+  const w = paper.widthMm;
+  const sheet = paper.kind === 'sheet';
+  // Rolls: width only, the bill sets its own length. Sheets: a real page, so the preview shows the whole sheet.
+  const page = sheet ? `@page { size: ${w}mm ${paper.heightMm}mm; margin: 0; }` : '@page { margin: 0; }';
+  const bodyBox = sheet
+    ? `width: ${w}mm; min-height: ${paper.heightMm}mm; padding: ${paper.marginMm}mm;`
+    : `width: ${w}mm; padding: 3mm 3mm 6mm;`;
+  const font = sheet ? `${paper.fontPx}px/1.4 Arial, Helvetica, sans-serif` : `${paper.fontPx}px/1.35 "Courier New", monospace`;
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>Receipt ${esc(p.order.transactionNumber)}</title>
 <style>
-  @page { margin: 0; }
+  ${page}
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #fff; }
-  body { width: ${w}mm; padding: 3mm 3mm 6mm; color: #000;
-         font: ${w === 58 ? 11 : 12}px/1.35 "Courier New", monospace; }
+  body { ${bodyBox} color: #000;
+         font: ${font}; }
   .c { text-align: center; }
   .row { display: flex; justify-content: space-between; gap: 6px; }
   .row span:last-child { text-align: right; white-space: nowrap; }
@@ -597,9 +662,136 @@ function renderBoxed(p: Prepared): string {
   );
 }
 
-/** Builds the full printable HTML for a bill in the store's chosen format. */
+// ----- Invoice (A4 / A5 / A6 sheets) -----
+
+function renderInvoice(p: Prepared, paper: PaperSpec): string {
+  const { order, ctx, config } = p;
+  const split = config.taxSplit === 'half';
+  const small = paper.id === 'a6';
+  const big = paper.id === 'a4';
+
+  const itemRows = order.items
+    .map(
+      (i, n) => `<tr><td class="n">${n + 1}</td><td class="d">${esc(i.productName)}</td><td class="r">${esc(i.quantity)}</td><td class="r">${p.plain(i.unitPrice)}</td><td class="r">${p.plain(i.totalAmount)}</td></tr>`,
+    )
+    .join('');
+
+  const kv = (label: string, value: string, cls = '') => `<div class="kv ${cls}"><span>${esc(label)}</span><span>${esc(value)}</span></div>`;
+  const multi = p.taxRows.length > 1;
+  const taxLines = split
+    ? kv(config.taxLabelA, p.plain(p.taxA)) + kv(config.taxLabelB, p.plain(p.taxB))
+    : multi
+      ? p.taxRows.map((r) => kv(`${r.label} ${pct(r.percent)}%`, p.plain(r.tax))).join('')
+      : kv(config.taxLabel, p.plain(p.tax));
+
+  const taxSummary =
+    config.showTaxSummary && p.tax > 0
+      ? `<table class="ts"><thead><tr>${
+          split
+            ? `<th>Taxable</th><th>${esc(config.taxLabelA)} %</th><th>${esc(config.taxLabelA)}</th><th>${esc(config.taxLabelB)} %</th><th>${esc(config.taxLabelB)}</th></tr></thead><tbody>${p.taxRows
+                .map((r) => `<tr><td>${p.plain(r.taxable)}</td><td>${pct(r.percent / 2)}</td><td>${p.plain(r.halfA)}</td><td>${pct(r.percent / 2)}</td><td>${p.plain(r.halfB)}</td></tr>`)
+                .join('')}`
+            : `<th>Taxable</th><th>${esc(config.taxLabel)} %</th><th>${esc(config.taxLabel)}</th></tr></thead><tbody>${p.taxRows
+                .map((r) => `<tr><td>${p.plain(r.taxable)}</td><td>${pct(r.percent)}</td><td>${p.plain(r.tax)}</td></tr>`)
+                .join('')}`
+        }</tbody></table>`
+      : '';
+
+  const meta: Array<[string, string]> = [
+    ['Invoice No', order.receiptNumber ?? order.transactionNumber],
+    ['Date', `${p.dateText} ${p.timeText}`],
+    ...(order.receiptNumber ? ([['Order Ref', order.transactionNumber]] as Array<[string, string]>) : []),
+    ...(config.showPayMode ? ([['Payment', p.payLabel]] as Array<[string, string]>) : []),
+    ...(order.fulfillment ? ([['Type', order.fulfillment]] as Array<[string, string]>) : []),
+    ...(config.showCashier ? ([['Billed by', ctx.cashierName]] as Array<[string, string]>) : []),
+  ];
+
+  const body = `
+<div class="inv">
+  <div class="top">
+    <div class="who">
+      <div class="biz">${esc(p.title)}</div>
+      ${config.outletTitle ? `<div class="outlet">${esc(config.outletTitle)}</div>` : ''}
+      ${p.headerLines.map((l) => `<div>${esc(l)}</div>`).join('')}
+    </div>
+    <div class="meta">
+      <div class="doc">${config.taxSplit === 'half' || p.tax > 0 ? 'TAX INVOICE' : 'INVOICE'}</div>
+      ${meta.map(([k, v]) => `<div class="m"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}
+    </div>
+  </div>
+  <table class="items">
+    <thead><tr><th class="n">#</th><th class="d">${esc(config.itemLabel)}</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
+    <tbody>${itemRows}</tbody>
+  </table>
+  <div class="sum">
+    <div class="left">
+      ${taxSummary}
+      ${config.showAmountInWords ? `<div class="words"><span>Amount in words</span>${esc(amountInWords(p.total, order.currency))}</div>` : ''}
+    </div>
+    <div class="totals">
+      ${kv('Items total', p.plain(p.itemsTotal))}
+      ${p.inclusive ? kv('Net amount', p.plain(p.subtotal)) : ''}
+      ${p.discount > 0 ? kv('Discount', `-${p.plain(p.discount)}`) : ''}
+      ${taxLines}
+      <div class="grand">${kv(`TOTAL (${order.currency})`, p.plain(p.total))}</div>
+      ${ctx.change && ctx.change > 0 ? kv('Tendered', p.plain(ctx.tendered ?? 0)) + kv('Change', p.plain(ctx.change)) : ''}
+    </div>
+  </div>
+  <div class="foot">
+    ${p.footerLines.length ? `<div class="msg">${p.footerLines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
+    ${small ? '' : `<div class="sign"><span>Customer signature</span><span>Authorised signatory</span></div>`}
+    <div class="cnt">${order.itemCount} items · ${order.quantityCount} qty</div>
+  </div>
+</div>`;
+
+  return shell(
+    p,
+    `.top { display: flex; justify-content: space-between; align-items: flex-start; gap: ${small ? 8 : 16}px; padding-bottom: ${small ? 6 : 10}px; border-bottom: 2px solid #000; }
+  .who { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+  .biz { font-size: ${small ? 1.35 : big ? 1.9 : 1.6}em; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
+  .outlet { font-weight: 700; margin-bottom: 2px; }
+  .meta { flex: 0 0 auto; min-width: ${small ? 38 : 46}%; max-width: 55%; }
+  .doc { font-size: ${small ? 1.1 : 1.3}em; font-weight: 800; text-align: right; letter-spacing: .06em; margin-bottom: 3px; }
+  .m { display: flex; justify-content: space-between; gap: 10px; font-size: .95em; }
+  .m span { color: #444; }
+  .m b { text-align: right; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; }
+  .items { margin-top: ${small ? 6 : 12}px; }
+  .items th { background: #eee; border-top: 1px solid #000; border-bottom: 1px solid #000; text-align: left; padding: ${small ? 3 : 5}px 5px; }
+  .items td { padding: ${small ? 3 : 5}px 5px; border-bottom: 1px solid #ccc; vertical-align: top; }
+  .items thead { display: table-header-group; }
+  .items tr, .ts tr { page-break-inside: avoid; }
+  .n { width: 6%; } .d { word-break: break-word; }
+  .r { text-align: right !important; white-space: nowrap; }
+  .sum { display: flex; ${small ? 'flex-direction: column-reverse;' : ''} justify-content: space-between; align-items: ${small ? 'stretch' : 'flex-start'}; gap: ${small ? 8 : 20}px; margin-top: ${small ? 8 : 14}px; page-break-inside: avoid; }
+  .left { flex: 1 1 0; min-width: 0; }
+  .totals { flex: ${small ? '0 0 auto' : `0 0 ${big ? 38 : 44}%`}; }
+  .kv { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
+  .kv span:last-child { text-align: right; white-space: nowrap; }
+  .grand { margin-top: 4px; border-top: 2px solid #000; border-bottom: 2px solid #000; padding: 3px 0; font-weight: 800; font-size: 1.15em; }
+  .ts { table-layout: auto; width: 100%; }
+  .ts th, .ts td { border: 1px solid #000; padding: 2px 4px; text-align: right; font-size: .92em; }
+  .ts th { background: #eee; font-weight: 700; }
+  .words { margin-top: ${small ? 6 : 10}px; font-weight: 600; }
+  .words span { display: block; font-size: .85em; font-weight: 400; color: #444; }
+  .foot { margin-top: ${small ? 10 : 22}px; page-break-inside: avoid; }
+  .msg { text-align: center; font-weight: 600; margin-bottom: ${small ? 6 : 14}px; }
+  .sign { display: flex; justify-content: space-between; gap: 20px; margin-top: ${big ? 46 : 30}px; }
+  .sign span { border-top: 1px solid #000; padding-top: 3px; min-width: 38%; text-align: center; font-size: .9em; }
+  .cnt { margin-top: ${small ? 6 : 12}px; text-align: center; font-size: .85em; color: #444; }`,
+    body,
+  );
+}
+
+/**
+ * Builds the full printable HTML for a bill.
+ * Thermal rolls (58 mm, 80 mm, 4 inch) use the store's chosen receipt format; cut sheets (A6, A5, A4)
+ * always get the full tax-invoice layout, because a receipt layout makes no sense on a whole page.
+ */
 export function buildReceiptHtml(order: ReceiptOrder, ctx: ReceiptContext, config: unknown): string {
   const p = prepare(order, ctx, config);
+  const paper = paperOf(ctx, p.config);
+  if (paper.kind === 'sheet') return renderInvoice(p, paper);
   switch (p.config.format) {
     case 'boxed':
       return renderBoxed(p);

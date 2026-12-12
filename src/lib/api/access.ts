@@ -46,6 +46,8 @@ export interface AccessUser {
   roles: Array<{ id: string; name: string; arn: string; isSystem: boolean }>;
   /** Absent on an older API: treat as every store. */
   storeAccess?: StoreAccess;
+  /** Clocks in whenever they like, whatever a store's shift rules say. Absent on an older API: false. */
+  shiftExempt?: boolean;
 }
 
 export interface MyAccess {
@@ -88,6 +90,9 @@ export const accessApi = {
   /** Replace a person's store access. Takes effect on their next request. */
   setUserStores: (id: string, body: { scope: 'all' | 'assigned'; storeIds?: string[] }): Promise<ApiResponse<{ user: AccessUser }>> =>
     apiClient.put(`${base}/users/${id}/stores`, body),
+  /** Let one person clock in at any time (true), or put them back under the store's shift rules (false). */
+  setShiftExempt: (id: string, exempt: boolean): Promise<ApiResponse<{ user: AccessUser }>> =>
+    apiClient.put(`${base}/users/${id}/shift-exempt`, { exempt }),
   setUserRoles: (id: string, roleIds: string[]): Promise<ApiResponse<{ user: AccessUser }>> =>
     apiClient.put(`${base}/users/${id}/roles`, { roleIds }),
   resetPassword: (id: string, password: string): Promise<ApiResponse<unknown>> =>

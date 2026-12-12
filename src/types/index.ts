@@ -537,6 +537,8 @@ export interface ApiError {
   /** Machine-readable reason, e.g. MODULE_NOT_ENABLED. */
   errorCode?: string;
   details?: Record<string, unknown>;
+  /** The body of a refused request, when the server sent one (for example the clashing shifts). */
+  data?: unknown;
   stack?: string;
 }
 

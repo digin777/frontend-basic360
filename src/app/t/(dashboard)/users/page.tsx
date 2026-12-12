@@ -20,7 +20,7 @@ import { StoreAccessPicker, describeStoreAccess, type StoreOption } from '@/comp
 import type { PaginationMeta } from '@/lib/api/pagination';
 import { getErrorMessage } from '@/lib/api/index';
 import { formatRelativeTime } from '@/lib/utils';
-import { Search, UserPlus, MoreVertical, Pencil, Shield, KeyRound, UserX, UserCheck, Lock, Store as StoreIcon } from 'lucide-react';
+import { Search, UserPlus, MoreVertical, Pencil, Shield, KeyRound, UserX, UserCheck, Lock, Store as StoreIcon, Clock } from 'lucide-react';
 
 const TH = 'px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-neutral-500';
 const PAGE_SIZE = 20;
@@ -33,7 +33,8 @@ type Dialog =
 export default function UsersPage() {
   const { user: me } = useAuth();
   const { success, error: showError } = useToast();
-  const { refresh } = usePermissions();
+  const { refresh, moduleEnabled } = usePermissions();
+  const showShiftRules = moduleEnabled('shifts');
   const canManage = useCan('users.manage');
   const canViewRoles = useCan('roles.view') || canManage;
 
@@ -80,6 +81,18 @@ export default function UsersPage() {
     if (!canManage) return;
     storeApi.getAll({ limit: 100 }).then((r) => setStores((r.data?.data ?? []).map((s) => ({ id: s.id, name: s.name, storeCode: s.storeCode })))).catch(() => setStores([]));
   }, [canManage]);
+
+  // Let one person clock in whenever they like (or put them back under the stores' shift rules). Takes effect at once.
+  const toggleShiftExempt = async (u: AccessUser) => {
+    const next = !u.shiftExempt;
+    try {
+      await accessApi.setShiftExempt(u.id, next);
+      success(next ? 'Can clock in at any time' : 'Follows shift rules', fullName(u));
+      await load();
+    } catch (err) {
+      showError('Could not update', getErrorMessage(err));
+    }
+  };
 
   const done = async (message: string, affectsMe = false) => {
     setDialog(null);
@@ -164,6 +177,7 @@ export default function UsersPage() {
                             {u.isTenantOwner && <Badge variant="primary" size="sm">Owner</Badge>}
                             {u.roles.map((r) => <Badge key={r.id} size="sm">{r.name}</Badge>)}
                             {!u.isTenantOwner && u.roles.length === 0 && <span className="text-xs text-neutral-400">POS only</span>}
+                            {showShiftRules && u.shiftExempt && !u.isTenantOwner && <Badge variant="info" size="sm">Any-time clock-in</Badge>}
                           </div>
                         </td>
                         <td className="px-6 py-4 hidden md:table-cell">
@@ -197,6 +211,11 @@ export default function UsersPage() {
                                       <Item icon={<Pencil className="h-4 w-4" />} onClick={() => { setMenu(null); setDialog({ kind: 'edit', user: u }); }}>Edit details</Item>
                                       <Item icon={<Shield className="h-4 w-4" />} onClick={() => { setMenu(null); setDialog({ kind: 'roles', user: u }); }}>Change roles</Item>
                                       <Item icon={<StoreIcon className="h-4 w-4" />} onClick={() => { setMenu(null); setDialog({ kind: 'stores', user: u }); }}>Store access</Item>
+                                      {showShiftRules && !u.isTenantOwner && !self && (
+                                        <Item icon={<Clock className="h-4 w-4" />} onClick={() => { setMenu(null); void toggleShiftExempt(u); }}>
+                                          {u.shiftExempt ? 'Follow shift rules' : 'Skip shift rules'}
+                                        </Item>
+                                      )}
                                       <Item icon={<KeyRound className="h-4 w-4" />} onClick={() => { setMenu(null); setDialog({ kind: 'password', user: u }); }}>Reset password</Item>
                                       <Item danger={u.isActive} icon={u.isActive ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />} onClick={() => { setMenu(null); setDialog({ kind: 'status', user: u }); }}>
                                         {u.isActive ? 'Deactivate' : 'Reactivate'}

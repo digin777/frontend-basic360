@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { ImageUpload } from '@/components/ui/ImageUpload';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+import { Select, selectClassName } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { LoadingPage } from '@/components/ui/Loading';
 import { storeApi } from '@/lib/api/stores';
@@ -17,7 +17,9 @@ import { CURRENCIES } from '@/lib/currency';
 import { useStore } from '@/context/StoreContext';
 import { BillFormatSettings } from '@/components/stores/BillFormatSettings';
 import { SectionFooter } from '@/components/stores/SectionFooter';
+import { ApproverPicker } from '@/components/stores/ApproverPicker';
 import { useCanManage } from '@/hooks/useCanManage';
+import { readShiftPolicy, type ShiftPolicy } from '@/lib/api/shiftSchedule';
 import { usePermissions } from '@/context/PermissionsContext';
 import type { Store, TaxRateListItem, UpdateStoreData } from '@/types';
 import { ArrowLeft, Star } from 'lucide-react';
@@ -123,6 +125,105 @@ function DrawerPolicy({ store, readOnly, onSaved }: { store: Store; readOnly: bo
           onChange={setValue}
         />
         {!readOnly && <SectionFooter dirty={value !== saved} saving={saving} onDiscard={() => setValue(saved)} onSave={save} />}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Store rule: who may clock in when. Saved on its own under `settings.shiftPolicy`. Off by default, so a store that never
+ * turns it on behaves exactly as before.
+ */
+function ShiftRules({ store, readOnly, onSaved }: { store: Store; readOnly: boolean; onSaved: (s: Store) => void }) {
+  const { success, error: showError } = useToast();
+  const saved = useMemo(() => readShiftPolicy(store.settings), [store.settings]);
+  const [v, setV] = useState<ShiftPolicy>(saved);
+  const [saving, setSaving] = useState(false);
+  const [pickIncomplete, setPickIncomplete] = useState(false);
+  // Discarding remounts the approver picker (its radio is local state), so it follows the restored data. A save remounts it through its key.
+  const [resetN, setResetN] = useState(0);
+  useEffect(() => setV(saved), [saved]);
+  const dirty = JSON.stringify(v) !== JSON.stringify(saved);
+  const on = v.enforcement === 'on';
+  const num = (raw: string, min: number, max: number, fallback: number) => {
+    const n = Math.round(Number(raw));
+    return Number.isFinite(n) && raw !== '' ? Math.min(max, Math.max(min, n)) : fallback;
+  };
+
+  const save = async () => {
+    if (on && v.outsideShift === 'approval' && pickIncomplete) {
+      showError('Choose who can approve', 'Pick at least one person, or choose Any manager.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await storeApi.update(store.id, { settings: { shiftPolicy: v } });
+      if (res.data?.store) onSaved(res.data.store);
+      success('Shift rules saved', on ? 'Staff can only clock in on planned shifts' : 'Staff can clock in at any time');
+    } catch (err) {
+      showError('Could not save', getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader title="Shift rules" description="Decide who may clock in, and when. Plan shifts on the Shifts page." />
+      <CardContent>
+        <div className="space-y-5">
+          <Toggle
+            label="Only allow clock-in on planned shifts"
+            hint="Off: anyone can clock in at any time, as before. On: staff clock in during the shift planned for them."
+            checked={on}
+            disabled={readOnly}
+            onChange={(c) => setV({ ...v, enforcement: c ? 'on' : 'off' })}
+          />
+          {on && (
+            <div className="space-y-5 border-t border-neutral-200 dark:border-neutral-700 pt-5">
+              <div>
+                <label htmlFor="outside-shift" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">When someone is not on a planned shift</label>
+                <select id="outside-shift" disabled={readOnly} value={v.outsideShift} onChange={(e) => setV({ ...v, outsideShift: e.target.value as ShiftPolicy['outsideShift'] })}
+                  className={selectClassName}>
+                  <option value="block">Do not let them clock in</option>
+                  <option value="approval">Let them ask a manager to approve</option>
+                  <option value="allow">Let them clock in, and flag the shift</option>
+                </select>
+                <p className="mt-1 text-xs text-neutral-500">
+                  {v.outsideShift === 'block' && 'They see the reason and when their next shift is.'}
+                  {v.outsideShift === 'approval' && 'Someone you choose below decides on the Shifts page. An approval works once.'}
+                  {v.outsideShift === 'allow' && 'The shift is marked "Outside schedule" so a manager can see it afterwards.'}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="early-min" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Clock in up to (minutes) before a shift</label>
+                  <input id="early-min" type="number" min={0} max={240} disabled={readOnly} value={v.earlyMinutes}
+                    onChange={(e) => setV({ ...v, earlyMinutes: num(e.target.value, 0, 240, 0) })} className={selectClassName} />
+                </div>
+                {v.outsideShift === 'approval' && (
+                  <div>
+                    <label htmlFor="approval-min" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">An approval stays valid for (minutes)</label>
+                    <input id="approval-min" type="number" min={5} max={240} disabled={readOnly} value={v.approvalMinutes}
+                      onChange={(e) => setV({ ...v, approvalMinutes: num(e.target.value, 5, 240, 15) })} className={selectClassName} />
+                  </div>
+                )}
+              </div>
+              {v.outsideShift === 'approval' && (
+                <ApproverPicker key={`${resetN}:${saved.approverIds.join(',')}`} storeId={store.id} value={v.approverIds} readOnly={readOnly}
+                  onChange={(ids) => setV((cur) => ({ ...cur, approverIds: ids }))} onIncomplete={setPickIncomplete} />
+              )}
+              <Toggle
+                label="Managers can always clock in"
+                hint="People who can review shifts skip the rule. Store owners always skip it. You can also exempt one person on the Users page."
+                checked={v.managersExempt}
+                disabled={readOnly}
+                onChange={(c) => setV({ ...v, managersExempt: c })}
+              />
+            </div>
+          )}
+        </div>
+        {!readOnly && <SectionFooter dirty={dirty} saving={saving} onDiscard={() => { setV(saved); setResetN((n) => n + 1); }} onSave={save} />}
       </CardContent>
     </Card>
   );
@@ -417,6 +518,7 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
 
         {/* The rule needs the Shifts & cash drawer module: without it there is no way to open a drawer */}
         {moduleEnabled('shifts') && <DrawerPolicy store={store} readOnly={readOnly} onSaved={hydrate} />}
+        {moduleEnabled('shifts') && <ShiftRules store={store} readOnly={readOnly} onSaved={hydrate} />}
 
         <BillFormatSettings store={store} currency={store.currency ?? 'USD'} readOnly={readOnly} onSaved={hydrate} />
 
