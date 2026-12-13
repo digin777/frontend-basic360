@@ -172,7 +172,29 @@ export interface WeeklyPattern {
   status: 'active' | 'upcoming' | 'ended';
   /** False when the person is deactivated or no longer works at this store: nothing is generated for them. */
   eligible: boolean;
+  /** The template this follows (null: the person's own pattern), and whether the template has changed since. */
+  templateId: string | null;
+  templateName: string | null;
+  templateOutOfDate: boolean;
 }
+
+/** A named weekly pattern that is applied to people. Editing it changes nobody until it is synced. */
+export interface PatternTemplate {
+  id: string;
+  name: string;
+  cycleWeeks: number;
+  slots: PatternSlot[];
+  notes: string | null;
+  version: number;
+  summary: string;
+  /** People whose pattern follows it, and how many of them do not have its latest shifts yet. */
+  people: number;
+  outOfDate: number;
+}
+export interface TemplateBody { name: string; cycleWeeks: number; slots: PatternSlotInput[]; notes?: string }
+export interface ApplyTemplateBody { people: Array<{ userId: string; startWeek: number }>; startDate: string; endDate?: string | null; notes?: string; dryRun?: boolean }
+export interface TemplateSyncRow { patternId: string; userId: string; userName: string; status: 'updated' | 'unchanged' | 'skipped'; reason?: string; removed: number; generated: number; rotationRestarts: boolean }
+export interface TemplateSyncResult { dryRun: boolean; effectiveFrom: string; templateVersion: number; results: TemplateSyncRow[]; updated: number; unchanged: number; skipped: number; truncated: boolean }
 
 export interface CreatePatternBody {
   userIds: string[];
@@ -317,6 +339,14 @@ export const shiftScheduleApi = {
   ): Promise<ApiResponse<{ removed: number; generated: number; effectiveFrom: string | null }>> => apiClient.put(`${base(storeId)}/schedule/patterns/${id}`, body),
   stopPattern: (storeId: string, id: string, from?: string): Promise<ApiResponse<{ removed: number; deleted: boolean; endDate: string | null }>> =>
     apiClient.delete(`${base(storeId)}/schedule/patterns/${id}${buildQuery({ from })}`),
+  templates: (storeId: string): Promise<ApiResponse<{ templates: PatternTemplate[] }>> => apiClient.get(`${base(storeId)}/schedule/templates`),
+  createTemplate: (storeId: string, body: TemplateBody): Promise<ApiResponse<{ template: PatternTemplate }>> => apiClient.post(`${base(storeId)}/schedule/templates`, body),
+  updateTemplate: (storeId: string, id: string, body: Partial<TemplateBody> & { notes?: string | null }): Promise<ApiResponse<{ template: PatternTemplate }>> =>
+    apiClient.put(`${base(storeId)}/schedule/templates/${id}`, body),
+  deleteTemplate: (storeId: string, id: string): Promise<ApiResponse<{ detached: number }>> => apiClient.delete(`${base(storeId)}/schedule/templates/${id}`),
+  applyTemplate: (storeId: string, id: string, body: ApplyTemplateBody): Promise<ApiResponse<CreatePatternResult>> => apiClient.post(`${base(storeId)}/schedule/templates/${id}/apply`, body),
+  syncTemplate: (storeId: string, id: string, body: { effectiveFrom?: string; userIds?: string[]; dryRun?: boolean }): Promise<ApiResponse<TemplateSyncResult>> =>
+    apiClient.post(`${base(storeId)}/schedule/templates/${id}/sync`, body),
   skipDays: (storeId: string, body: SkipBody): Promise<ApiResponse<{ dryRun: boolean; days: number; people: number; removedShifts: number }>> =>
     apiClient.post(`${base(storeId)}/schedule/skips`, body),
   restoreDays: (storeId: string, body: SkipBody): Promise<ApiResponse<{ dryRun: boolean; restoredDays: number; restoredShifts: number }>> =>

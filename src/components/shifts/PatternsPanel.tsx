@@ -15,16 +15,14 @@ import {
   shiftScheduleApi, type CreatePatternResult, type PatternSlotInput, type RosterPerson, type ShiftType, type WeeklyPattern,
 } from '@/lib/api/shiftSchedule';
 import { useStore } from '@/context/StoreContext';
-import { WEEKDAYS, addDays, todayIn } from '@/lib/shiftTime';
+import { addDays, todayIn } from '@/lib/shiftTime';
+import { SlotGrid, cellsOf, slotInputs, type Cells } from './PatternGrid';
+import { TemplatesCard } from './PatternTemplates';
 import type { ApiError } from '@/types';
 
 const TH = 'px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-neutral-500';
 const STATUS = { active: { label: 'Repeating', variant: 'success' }, upcoming: { label: 'Starts soon', variant: 'info' }, ended: { label: 'Ended', variant: 'default' } } as const;
 
-/** One shift on one day of the rotation, as the form holds it. `typeId` empty means custom times. */
-interface Entry { typeId: string; start: string; end: string; name: string }
-type Cells = Record<string, Entry[]>;
-const keyOf = (week: number, weekday: number) => `${week}-${weekday}`;
 const dateLabel = (ymd: string) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /**
@@ -98,6 +96,8 @@ export function PatternsPanel({
         </div>
       </div>
 
+      <TemplatesCard storeId={storeId} canManage={canManage} staff={staff} types={types} today={today} refreshKey={refreshKey} onChanged={changed} />
+
       {patterns.length === 0 ? (
         <div className="p-12 text-center text-sm text-neutral-500">
           <Repeat className="mx-auto mb-3 h-8 w-8 text-neutral-300" aria-hidden />
@@ -122,6 +122,11 @@ export function PatternsPanel({
                   <td className="px-6 py-4 text-sm text-neutral-600 dark:text-neutral-300 max-w-md">
                     <span>{p.summary}</span>
                     {p.cycleWeeks > 1 && <span className="ml-2 text-xs text-neutral-500">({p.cycleWeeks}-week rotation)</span>}
+                    {p.templateName && (
+                      <p className="mt-0.5 text-xs text-neutral-500">
+                        Template: {p.templateName}{p.templateOutOfDate && p.status !== 'ended' ? <span className="ml-1 text-warning-600">· template has changed</span> : null}
+                      </p>
+                    )}
                   </td>
                   <td className="px-6 py-4 text-sm text-neutral-500 hidden md:table-cell whitespace-nowrap">
                     {dateLabel(p.startDate)}{p.endDate ? ` – ${dateLabel(p.endDate)}` : ' · no end'}
@@ -168,25 +173,11 @@ export function PatternsPanel({
   );
 }
 
-/** Existing slots as form cells: a shift type that is still active stays linked to it, anything else keeps its own times. */
-function cellsOf(pattern: WeeklyPattern | null, types: ShiftType[]): Cells {
-  const cells: Cells = {};
-  if (!pattern) return cells;
-  const active = new Set(types.filter((t) => t.isActive).map((t) => t.id));
-  for (const s of pattern.slots) {
-    const k = keyOf(s.week, s.weekday);
-    const linked = s.definitionId && active.has(s.definitionId) ? s.definitionId : '';
-    cells[k] = [...(cells[k] ?? []), { typeId: linked, start: s.startTime, end: s.endTime, name: s.name }];
-  }
-  return cells;
-}
-
 function PatternDialog({
   storeId, pattern, staff, types, today, onClose, onDone,
 }: { storeId: string; pattern: WeeklyPattern | null; staff: RosterPerson[]; types: ShiftType[]; today: string; onClose: () => void; onDone: () => void }) {
   const { success, error: showError } = useToast();
   const editing = !!pattern;
-  const activeTypes = useMemo(() => types.filter((t) => t.isActive), [types]);
   const [people, setPeople] = useState<string[]>([]);
   const [startDate, setStartDate] = useState(pattern && pattern.startDate > today ? pattern.startDate : today);
   const [endDate, setEndDate] = useState(pattern?.endDate ?? '');
@@ -197,20 +188,7 @@ function PatternDialog({
   const [clashes, setClashes] = useState<string[]>([]);
 
   const dirty = () => { setPreview(null); setClashes([]); };
-  const setCell = (week: number, weekday: number, next: Entry[]) => { setCells({ ...cells, [keyOf(week, weekday)]: next }); dirty(); };
-  const defaultEntry = (): Entry => ({ typeId: activeTypes[0]?.id ?? '', start: activeTypes[0]?.startTime ?? '09:00', end: activeTypes[0]?.endTime ?? '17:00', name: activeTypes[0]?.name ?? '' });
-
-  const slots = (): PatternSlotInput[] => {
-    const out: PatternSlotInput[] = [];
-    for (let week = 0; week < cycle; week++) {
-      for (const w of WEEKDAYS) {
-        for (const e of cells[keyOf(week, w.n)] ?? []) {
-          out.push(e.typeId ? { week, weekday: w.n, shiftTypeId: e.typeId } : { week, weekday: w.n, startTime: e.start, endTime: e.end, ...(e.name ? { name: e.name } : {}) });
-        }
-      }
-    }
-    return out;
-  };
+  const slots = (): PatternSlotInput[] => slotInputs(cells, cycle);
 
   const problem = (): string | null => {
     if (!editing && !people.length) return 'Choose at least one person.';
@@ -269,6 +247,11 @@ function PatternDialog({
       }
     >
       <div className="space-y-5">
+        {editing && pattern?.templateName && (
+          <p className="rounded-lg bg-neutral-50 dark:bg-neutral-800 px-3 py-2 text-sm text-neutral-600 dark:text-neutral-300">
+            This follows the template &quot;{pattern.templateName}&quot;. Changing its shifts makes it {pattern.userName}&apos;s own pattern; it will no longer change with the template.
+          </p>
+        )}
         {!editing && (
           <fieldset>
             <legend className="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">People</legend>
@@ -298,51 +281,7 @@ function PatternDialog({
           </Select>
         </div>
 
-        {Array.from({ length: cycle }, (_, week) => (
-          <fieldset key={week} className="rounded-xl border border-neutral-200 dark:border-neutral-700">
-            <legend className="px-2 ml-3 text-sm font-medium text-neutral-700 dark:text-neutral-300">{cycle === 1 ? 'Each week' : `Week ${week + 1} of ${cycle}`}</legend>
-            <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-              {WEEKDAYS.map((w) => {
-                const list = cells[keyOf(week, w.n)] ?? [];
-                return (
-                  <div key={w.n} className="flex flex-col sm:flex-row sm:items-start gap-2 px-3 py-2">
-                    <span className="w-12 shrink-0 pt-2 text-sm font-medium text-neutral-700 dark:text-neutral-300">{w.short}</span>
-                    <div className="flex-1 space-y-2">
-                      {list.length === 0 && <p className="pt-2 text-sm text-neutral-400">Off</p>}
-                      {list.map((e, i) => (
-                        <div key={i} className="flex flex-wrap items-center gap-2">
-                          <select
-                            aria-label={`${w.long} shift ${i + 1}`}
-                            className="rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-2 py-1.5 text-sm"
-                            value={e.typeId}
-                            onChange={(ev) => {
-                              const t = activeTypes.find((x) => x.id === ev.target.value);
-                              setCell(week, w.n, list.map((x, j) => (j === i ? (t ? { typeId: t.id, start: t.startTime, end: t.endTime, name: t.name } : { ...x, typeId: '' }) : x)));
-                            }}
-                          >
-                            {activeTypes.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.startTime}–{t.endTime})</option>)}
-                            <option value="">Custom times…</option>
-                          </select>
-                          {!e.typeId && (
-                            <>
-                              <input type="time" aria-label={`${w.long} starts`} className="rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-2 py-1.5 text-sm" value={e.start} onChange={(ev) => setCell(week, w.n, list.map((x, j) => (j === i ? { ...x, start: ev.target.value } : x)))} />
-                              <span className="text-neutral-400">–</span>
-                              <input type="time" aria-label={`${w.long} ends`} className="rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-2 py-1.5 text-sm" value={e.end} onChange={(ev) => setCell(week, w.n, list.map((x, j) => (j === i ? { ...x, end: ev.target.value } : x)))} />
-                            </>
-                          )}
-                          <button type="button" className="text-xs text-neutral-500 hover:text-error-600" onClick={() => setCell(week, w.n, list.filter((_, j) => j !== i))}>Remove</button>
-                        </div>
-                      ))}
-                      <button type="button" className="text-xs text-primary-600 hover:underline" onClick={() => setCell(week, w.n, [...list, defaultEntry()])}>
-                        {list.length ? '+ Add another shift' : '+ Add a shift'}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </fieldset>
-        ))}
+        <SlotGrid cycle={cycle} cells={cells} types={types} onChange={(next) => { setCells(next); dirty(); }} />
 
         {clashes.length > 0 && (
           <div role="alert" className="rounded-xl px-4 py-3 text-sm bg-error-50 text-error-800 dark:bg-error-500/10 dark:text-error-200">
