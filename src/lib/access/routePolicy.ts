@@ -40,6 +40,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   { pattern: '/stores/:id', access: need('stores.view') },
   { pattern: '/stores/:id/inventory', access: need('inventory.view') },
   { pattern: '/stores/:id/inventory/:productId', access: need('inventory.view') },
+  { pattern: '/stores/:id/staff', access: need('users.view'), note: 'Read-only list of the people who work at the store; team changes stay on the Users page' },
   { pattern: '/stores/:id/prices', access: need('prices.view'), module: 'storePrices' },
   { pattern: '/stores/:id/customers', access: need('customers.view'), module: 'customers' },
   { pattern: '/stores/:id/settings', access: need('stores.view'), note: 'Saving needs stores.update (checked on the page)' },

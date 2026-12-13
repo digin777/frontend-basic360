@@ -18,7 +18,7 @@ import { SchedulePanel } from '@/components/shifts/SchedulePanel';
 import { ShiftTypesPanel } from '@/components/shifts/ShiftTypesPanel';
 import { formatMoney } from '@/lib/currency';
 import { getErrorMessage } from '@/lib/api/index';
-import { shiftApi, type DrawerRow, type ShiftRow } from '@/lib/api/shifts';
+import { shiftApi, type CashMovementRow, type DrawerRow, type ShiftRow } from '@/lib/api/shifts';
 import { shiftScheduleApi } from '@/lib/api/shiftSchedule';
 import type { PaginationMeta } from '@/lib/api/pagination';
 
@@ -72,6 +72,7 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
   const [drawers, setDrawers] = useState<DrawerRow[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>();
   const [reviewing, setReviewing] = useState<DrawerRow | null>(null);
+  const [movements, setMovements] = useState<CashMovementRow[]>([]);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -100,6 +101,15 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
   useEffect(() => {
     void load();
   }, [load]);
+
+  // The cash that moved in or out of the drawer being reviewed (pay ins, pay outs, drops).
+  useEffect(() => {
+    setMovements([]);
+    if (!reviewing) return;
+    let live = true;
+    shiftApi.listMovements(storeId, reviewing.id).then((r) => { if (live) setMovements(r.data?.movements ?? []); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [reviewing, storeId]);
 
   // While drawers are open the expected amount changes with every cash sale, so keep the table fresh.
   const hasOpenDrawer = tab === 'drawers' && drawers.some((d) => d.status === 'open');
@@ -352,6 +362,9 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
               <dt className="text-neutral-500">Expected cash</dt>
               <dd className="text-right tabular-nums">{formatMoney(reviewing.expectedCash ?? 0, reviewing.currency)}</dd>
+              {reviewing.cashMovements && reviewing.cashMovements.payInInCents > 0 && (<><dt className="text-neutral-500">Cash added (pay in)</dt><dd className="text-right tabular-nums">+{formatMoney((reviewing.cashMovements.payInInCents / 100).toFixed(2), reviewing.currency)}</dd></>)}
+              {reviewing.cashMovements && reviewing.cashMovements.payOutInCents > 0 && (<><dt className="text-neutral-500">Paid out</dt><dd className="text-right tabular-nums">−{formatMoney((reviewing.cashMovements.payOutInCents / 100).toFixed(2), reviewing.currency)}</dd></>)}
+              {reviewing.cashMovements && reviewing.cashMovements.dropInCents > 0 && (<><dt className="text-neutral-500">Dropped to safe</dt><dd className="text-right tabular-nums">−{formatMoney((reviewing.cashMovements.dropInCents / 100).toFixed(2), reviewing.currency)}</dd></>)}
               <dt className="text-neutral-500">Counted cash</dt>
               <dd className="text-right tabular-nums">{formatMoney(reviewing.actualCash ?? 0, reviewing.currency)}</dd>
               <dt className="text-neutral-500">Variance</dt>
@@ -366,6 +379,22 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
                   ? ` (${formatMoney((reviewing.metadata.lateSales.cashInCents / 100).toFixed(2), reviewing.currency)} in cash). The expected cash above does not include ${reviewing.metadata.lateSales.count === 1 ? 'it' : 'them'}, so the variance may be off by that amount.`
                   : '. They were not paid in cash, so the cash variance is not affected.'}
               </p>
+            )}
+            {movements.length > 0 && (
+              <div>
+                <p className="text-xs font-medium text-neutral-500 mb-1">Cash in and out</p>
+                <ul className="divide-y divide-neutral-100 dark:divide-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+                  {movements.map((m) => (
+                    <li key={m.id} className="flex items-start justify-between gap-3 px-3 py-2">
+                      <span>
+                        <span className="font-medium">{m.type === 'pay_in' ? 'Pay in' : m.type === 'pay_out' ? 'Pay out' : 'Drop to safe'}</span>
+                        <span className="block text-xs text-neutral-500">{m.reason} · {m.createdByName ?? '—'} · {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      </span>
+                      <span className="tabular-nums">{m.type === 'pay_in' ? '+' : '−'}{formatMoney((m.amountInCents / 100).toFixed(2), reviewing.currency)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             {reviewing.varianceExplanation && (
               <p className="rounded-xl bg-neutral-50 dark:bg-neutral-800 px-4 py-3 text-neutral-600 dark:text-neutral-300">

@@ -16,6 +16,7 @@ import {
   Store,
   Tags,
   Wallet,
+  UserCog,
 } from 'lucide-react';
 import type { NavItem } from '@/types';
 import { usePermissions } from '@/context/PermissionsContext';
@@ -60,6 +61,11 @@ const getStoreNavItems = (storeId: string): NavItem[] => [
     label: 'Purchases',
     href: `/stores/${storeId}/purchases`,
     icon: ShoppingCart,
+  },
+  {
+    label: 'Staff',
+    href: `/stores/${storeId}/staff`,
+    icon: UserCog,
   },
   {
     label: 'Customers',

@@ -16,6 +16,21 @@ export interface ShiftRow {
   scheduleStatus?: string | null;
 }
 
+export interface CashMovementTotals {
+  payInInCents: number;
+  payOutInCents: number;
+  dropInCents: number;
+}
+
+export interface CashMovementRow {
+  id: string;
+  type: 'pay_in' | 'pay_out' | 'drop';
+  amountInCents: number;
+  reason: string;
+  createdAt: string;
+  createdByName: string | null;
+}
+
 export interface DrawerRow {
   id: string;
   sessionNumber: string;
@@ -33,6 +48,8 @@ export interface DrawerRow {
   closingNotes: string | null;
   reviewNotes: string | null;
   transactionCount: number | null;
+  /** Cash added, paid out or dropped to the safe during the session. */
+  cashMovements?: CashMovementTotals;
   /** Sales that reached this drawer after it closed (offline sales that synced late). */
   metadata?: { lateSales?: { count: number; cashInCents: number } } | null;
 }
@@ -53,6 +70,9 @@ export const shiftApi = {
 
   clockOut: (storeId: string, shiftId: string): Promise<ApiResponse<unknown>> =>
     apiClient.post(`${base(storeId)}/shifts/${shiftId}/clock-out`, {}),
+
+  listMovements: (storeId: string, drawerId: string): Promise<ApiResponse<{ movements: CashMovementRow[] }>> =>
+    apiClient.get(`${base(storeId)}/cash-drawer/${drawerId}/movements`),
 
   reviewDrawer: (storeId: string, id: string, notes?: string): Promise<ApiResponse<unknown>> =>
     apiClient.post(`${base(storeId)}/cash-drawer/${id}/review`, { notes }),

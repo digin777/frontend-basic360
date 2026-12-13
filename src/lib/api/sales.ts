@@ -11,6 +11,8 @@ export interface SaleSummary {
   currency: string;
   totalAmount: string;
   taxAmount: string;
+  /** Money already given back. */
+  refundedAmount?: string;
   itemCount: number;
   paymentMethod: string;
   fulfillment: string | null;
@@ -30,6 +32,7 @@ export interface SaleItem {
   totalAmount: string;
   lineNumber: number;
   lotNumber?: string | null;
+  returnedQuantity?: number;
 }
 
 export interface SaleDetail {
@@ -49,6 +52,7 @@ export interface SaleDetail {
   paymentMethod: string;
   /** Tax-inclusive sale: the subtotal is the price with the tax taken out. */
   pricesIncludeTax?: boolean;
+  refundedAmount?: string;
   items: SaleItem[];
   createdAt: string;
   completedAt: string | null;
@@ -82,6 +86,14 @@ export interface SalesQueryParams {
 export const salesApi = {
   list: (storeId: string, params?: SalesQueryParams): Promise<ApiResponse<SalesListResponse>> =>
     apiClient.get(`/api/v1/stores/${storeId}/billing/orders${buildQuery({ ...params })}`),
+
+  /** Refund what is left of a sale (or chosen lines). Needs the sales.refund permission. */
+  refund: (
+    storeId: string,
+    orderId: string,
+    body: { items?: Array<{ itemId: string; quantity: number }>; reason: string; restock: boolean },
+  ): Promise<ApiResponse<{ refund: { refundNumber: string; amount: string } }>> =>
+    apiClient.post(`/api/v1/stores/${storeId}/billing/orders/${orderId}/refund`, body),
 
   get: (storeId: string, orderId: string): Promise<ApiResponse<{ order: SaleDetail }>> =>
     apiClient.get(`/api/v1/stores/${storeId}/billing/orders/${orderId}`),

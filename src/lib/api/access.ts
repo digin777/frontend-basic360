@@ -80,6 +80,10 @@ export const accessApi = {
   resetRole: (id: string): Promise<ApiResponse<{ role: AccessRole }>> => apiClient.post(`${base}/roles/${id}/reset`, {}),
   deleteRole: (id: string): Promise<ApiResponse<unknown>> => apiClient.delete(`${base}/roles/${id}`),
 
+  /** The people who work at one store: assigned staff, plus owners and all-store staff. */
+  listStoreStaff: (storeId: string, params?: { page?: number; limit?: number; search?: string; status?: string }): Promise<ApiResponse<UserList>> =>
+    apiClient.get(`/api/v1/stores/${storeId}/staff${buildQuery({ ...params })}`),
+
   listUsers: (params?: { page?: number; limit?: number; search?: string; status?: string }): Promise<ApiResponse<UserList>> =>
     apiClient.get(`${base}/users${buildQuery({ ...params })}`),
   /** With `sendInvite` the person is emailed instructions to choose their own password and no `password` is needed. */

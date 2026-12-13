@@ -61,7 +61,7 @@ const todayStr = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, lo
 
 export default function StoreSalesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: storeId } = use(params);
-  const { error: showError } = useToast();
+  const { success, error: showError } = useToast();
 
   const [sales, setSales] = useState<SaleSummary[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>();
@@ -247,7 +247,8 @@ export default function StoreSalesPage({ params }: { params: Promise<{ id: strin
                   </thead>
                   <tbody className="divide-y divide-neutral-200 dark:divide-neutral-700">
                     {sales.map((s) => {
-                      const st = STATUS[s.isVoided ? 'voided' : s.status] ?? { label: s.status, variant: 'default' as const };
+                      const refunded = Number(s.refundedAmount ?? 0);
+                      const st = STATUS[s.isVoided ? 'voided' : refunded >= Number(s.totalAmount) && refunded > 0 ? 'refunded' : refunded > 0 ? 'partially_refunded' : s.status] ?? { label: s.status, variant: 'default' as const };
                       return (
                         <tr
                           key={s.id}
@@ -299,7 +300,20 @@ export default function StoreSalesPage({ params }: { params: Promise<{ id: strin
         description={selected ? dateTime(selected.createdAt) : undefined}
         size="lg"
       >
-        {selected && <SaleDetailView sale={selected} />}
+        {selected && (
+          <SaleDetailView
+            sale={selected}
+            storeId={storeId}
+            onRefunded={async (message) => {
+              success('Refund recorded', message);
+              try {
+                const res = await salesApi.get(storeId, selected.id);
+                if (res.data?.order) setSelected(res.data.order);
+              } catch { /* the list below still reloads */ }
+              void load();
+            }}
+          />
+        )}
       </Modal>
     </div>
   );
@@ -323,9 +337,29 @@ function StatCard({ icon: Icon, label, value }: { icon: typeof Receipt; label: s
   );
 }
 
-function SaleDetailView({ sale }: { sale: SaleDetail }) {
+function SaleDetailView({ sale, storeId, onRefunded }: { sale: SaleDetail; storeId: string; onRefunded: (message: string) => void }) {
   const c = sale.currency;
-  const st = STATUS[sale.status] ?? { label: sale.status, variant: 'default' as const };
+  const refunded = Number(sale.refundedAmount ?? 0);
+  const left = Math.max(0, Number(sale.totalAmount) - refunded);
+  const st = STATUS[refunded >= Number(sale.totalAmount) && refunded > 0 ? 'refunded' : refunded > 0 ? 'partially_refunded' : sale.status] ?? { label: sale.status, variant: 'default' as const };
+  const { error: showError } = useToast();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [restock, setRestock] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const refund = async () => {
+    setBusy(true);
+    try {
+      const res = await salesApi.refund(storeId, sale.id, { reason: reason.trim(), restock });
+      setOpen(false);
+      setReason('');
+      onRefunded(`${res.data?.refund.refundNumber ?? 'Refund'} · ${money(res.data?.refund.amount ?? '0', c)}`);
+    } catch (err) {
+      showError('Refund failed', getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-sm text-neutral-600 dark:text-neutral-400">
@@ -373,7 +407,31 @@ function SaleDetailView({ sale }: { sale: SaleDetail }) {
           <dt>Total</dt>
           <dd>{money(sale.totalAmount, c)}</dd>
         </div>
+        {refunded > 0 && <Row label="Refunded" value={`− ${money(refunded.toFixed(2), c)}`} />}
       </dl>
+
+      {sale.status === 'completed' && left > 0 && (
+        <div className="rounded-xl border border-neutral-200 dark:border-neutral-700 p-4 text-sm">
+          {!open ? (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-neutral-600 dark:text-neutral-400">Need to give money back? The rest of this sale ({money(left.toFixed(2), c)}) can be refunded. For a few items, use the POS.</span>
+              <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Refund…</Button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <Input label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Damaged, wrong item" maxLength={300} />
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} className="mt-0.5 h-4 w-4" />
+                <span>Put the items back in stock</span>
+              </label>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
+                <Button size="sm" onClick={refund} isLoading={busy} disabled={reason.trim().length < 2}>Refund {money(left.toFixed(2), c)}</Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {sale.notes && (
         <p className="rounded-xl bg-neutral-50 dark:bg-neutral-800 px-4 py-3 text-sm text-neutral-600 dark:text-neutral-300">
