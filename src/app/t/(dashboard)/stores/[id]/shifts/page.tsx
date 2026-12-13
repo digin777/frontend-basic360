@@ -1,7 +1,7 @@
 'use client';
 
 import { use, useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Clock, Repeat, ShieldCheck, Timer, Wallet } from 'lucide-react';
+import { BarChart3, CalendarDays, Clock, Repeat, ShieldCheck, Timer, Wallet } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +12,7 @@ import { TableSkeleton } from '@/components/ui/Loading';
 import { useToast } from '@/components/ui/Toast';
 import { useCanManage } from '@/hooks/useCanManage';
 import { ApprovalsPanel } from '@/components/shifts/ApprovalsPanel';
+import { AttendancePanel } from '@/components/shifts/AttendancePanel';
 import { PatternsPanel } from '@/components/shifts/PatternsPanel';
 import { SchedulePanel } from '@/components/shifts/SchedulePanel';
 import { ShiftTypesPanel } from '@/components/shifts/ShiftTypesPanel';
@@ -60,7 +61,7 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
   // Planning is for people who plan; reading the roster is also open to those who review shifts.
   const canSeeRoster = canPlan || canManage;
 
-  type Tab = 'shifts' | 'drawers' | 'schedule' | 'patterns' | 'types' | 'approvals';
+  type Tab = 'shifts' | 'drawers' | 'schedule' | 'patterns' | 'attendance' | 'types' | 'approvals';
   const [tab, setTab] = useState<Tab>('drawers');
   const [pending, setPending] = useState(0);
   const [rosterVersion, setRosterVersion] = useState(0);
@@ -193,6 +194,7 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
               {tabBtn('shifts', 'Shifts', Clock)}
               {canSeeRoster && tabBtn('schedule', 'Schedule', CalendarDays)}
               {canSeeRoster && tabBtn('patterns', 'Weekly patterns', Repeat)}
+              {canSeeRoster && tabBtn('attendance', 'Attendance', BarChart3)}
               {canSeeRoster && tabBtn('types', 'Shift types', Timer)}
               {canApprove && tabBtn('approvals', 'Approvals', ShieldCheck, pending)}
             </div>
@@ -223,6 +225,8 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
             <SchedulePanel storeId={storeId} canPlan={canPlan} refreshKey={rosterVersion} />
           ) : tab === 'patterns' ? (
             <PatternsPanel storeId={storeId} canManage={canPlan} refreshKey={rosterVersion} onChanged={() => setRosterVersion((v) => v + 1)} />
+          ) : tab === 'attendance' ? (
+            <AttendancePanel storeId={storeId} refreshKey={rosterVersion} />
           ) : tab === 'types' ? (
             <ShiftTypesPanel storeId={storeId} canManage={canPlan} onChanged={() => setRosterVersion((v) => v + 1)} />
           ) : tab === 'approvals' ? (

@@ -197,6 +197,92 @@ export interface CreatePatternResult {
 
 export interface SkipBody { userIds: string[]; from: string; to: string; dryRun?: boolean }
 
+/** Attendance report: planned vs worked, per person. */
+export interface AttendanceTotals {
+  plannedShifts: number;
+  plannedMinutes: number;
+  workedShifts: number;
+  workedMinutes: number;
+  missedShifts: number;
+  lateShifts: number;
+  lateMinutes: number;
+  earlyLeaveShifts: number;
+  earlyLeaveMinutes: number;
+  overtimeMinutes: number;
+  unscheduledShifts: number;
+  unscheduledMinutes: number;
+  upcomingShifts: number;
+  noClockOut: number;
+  /** Of the planned shifts that are over, the share the person turned up for. Null when none are over yet. */
+  attendancePercent: number | null;
+}
+export interface AttendancePerson extends AttendanceTotals { userId: string; name: string }
+export type AttendanceStatus = 'on_time' | 'late' | 'missed' | 'upcoming' | 'not_arrived' | 'in_progress' | 'unscheduled';
+export interface AttendanceRow {
+  date: string;
+  userId: string;
+  userName: string;
+  status: AttendanceStatus;
+  shift: { id: string; name: string; startsAt: string; endsAt: string } | null;
+  clockIn: string | null;
+  clockOut: string | null;
+  workedMinutes: number;
+  lateMinutes: number;
+  earlyLeaveMinutes: number;
+  overtimeMinutes: number;
+  flags: Array<'late' | 'early_leave' | 'overtime' | 'no_clock_out'>;
+  /** The worked shift(s) behind the row: one id means it can be corrected. Empty for a missed shift. */
+  workedIds: string[];
+  breakMinutes: number;
+  /** Store-local "YYYY-MM-DDTHH:mm", ready for a date-time field. */
+  clockInLocal: string | null;
+  clockOutLocal: string | null;
+  /** Inside a locked period: it cannot be corrected until the period is reopened. */
+  locked: boolean;
+}
+export interface AttendanceLock { id: string; from: string; to: string; graceMinutes: number; lockedAt: string; lockedByName: string | null; note: string | null }
+export interface AttendancePeriod {
+  id: string;
+  from: string;
+  to: string;
+  graceMinutes: number;
+  note: string | null;
+  lockedAt: string;
+  lockedByName: string | null;
+  active: boolean;
+  unlockedAt?: string | null;
+  unlockedByName?: string | null;
+  unlockReason?: string | null;
+}
+export interface AttendanceCorrection {
+  id: string;
+  cashierShiftId: string;
+  workDate: string;
+  userId: string;
+  userName: string;
+  before: { clockIn: string; clockOut: string | null; breakMinutes: number };
+  after: { clockIn: string; clockOut: string | null; breakMinutes: number };
+  reason: string;
+  correctedByName: string | null;
+  createdAt: string;
+}
+export interface AttendanceReport {
+  timezone: string;
+  from: string;
+  to: string;
+  graceMinutes: number;
+  generatedAt: string;
+  people: AttendancePerson[];
+  totals: AttendanceTotals;
+  /** Only when one person was asked for. */
+  rows: AttendanceRow[] | null;
+  truncated: boolean;
+  /** Locked periods that touch these days. */
+  locks: AttendanceLock[];
+  /** These are the figures stored when the period was locked, not a recalculation. */
+  frozen: boolean;
+}
+
 const base = (storeId: string) => `/api/v1/stores/${storeId}/shifts`;
 
 export const shiftScheduleApi = {
@@ -237,6 +323,18 @@ export const shiftScheduleApi = {
     apiClient.post(`${base(storeId)}/schedule/skips/restore`, body),
   listSkips: (storeId: string, from: string, to: string, userId?: string): Promise<ApiResponse<{ skips: Array<{ userId: string; userName: string; date: string }> }>> =>
     apiClient.get(`${base(storeId)}/schedule/skips${buildQuery({ from, to, userId })}`),
+
+  attendance: (storeId: string, q: { from: string; to: string; userId?: string; graceMinutes?: number }): Promise<ApiResponse<AttendanceReport>> =>
+    apiClient.get(`${base(storeId)}/reports/attendance${buildQuery({ from: q.from, to: q.to, userId: q.userId, graceMinutes: q.graceMinutes })}`),
+
+  correct: (storeId: string, body: { workedId: string; clockIn?: string; clockOut?: string; breakMinutes?: number; reason: string }): Promise<ApiResponse<unknown>> =>
+    apiClient.post(`${base(storeId)}/reports/corrections`, body),
+  corrections: (storeId: string, q: { from: string; to: string; userId?: string }): Promise<ApiResponse<{ corrections: AttendanceCorrection[] }>> =>
+    apiClient.get(`${base(storeId)}/reports/corrections${buildQuery({ from: q.from, to: q.to, userId: q.userId })}`),
+  periods: (storeId: string): Promise<ApiResponse<{ periods: AttendancePeriod[] }>> => apiClient.get(`${base(storeId)}/reports/periods`),
+  lockPeriod: (storeId: string, body: { from: string; to: string; graceMinutes: number; note?: string }): Promise<ApiResponse<AttendancePeriod>> =>
+    apiClient.post(`${base(storeId)}/reports/periods`, body),
+  unlockPeriod: (storeId: string, id: string, reason: string): Promise<ApiResponse<AttendancePeriod>> => apiClient.post(`${base(storeId)}/reports/periods/${id}/unlock`, { reason }),
 
   /** The people a store could name to approve clock-ins (needs the permission to edit the store). */
   approvers: (storeId: string): Promise<ApiResponse<{ people: ApproverCandidate[] }>> => apiClient.get(`${base(storeId)}/schedule/approvers`),
