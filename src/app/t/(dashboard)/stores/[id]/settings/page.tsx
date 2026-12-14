@@ -159,6 +159,7 @@ function DrawerPolicy({ store, readOnly, onSaved }: { store: Store; readOnly: bo
           />
           <div className="rounded-xl border border-neutral-200 dark:border-neutral-700 p-3">
             <Input
+              id="cash-variance-limit"
               label="Manager approval above (optional)"
               inputMode="decimal"
               placeholder="No limit"

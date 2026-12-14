@@ -16,6 +16,7 @@ import {
   Store,
   Tags,
   Wallet,
+  Clock,
   UserCog,
 } from 'lucide-react';
 import type { NavItem } from '@/types';
@@ -53,9 +54,13 @@ const getStoreNavItems = (storeId: string): NavItem[] => [
     icon: TrendingUp,
   },
   {
-    label: 'Shifts & Drawer',
-    href: `/stores/${storeId}/shifts`,
+    label: 'Cash Drawer',
+    href: `/stores/${storeId}/cash-drawer`,
     icon: Wallet,
+  },  {
+    label: 'Shifts',
+    href: `/stores/${storeId}/shifts`,
+    icon: Clock,
   },
   {
     label: 'Purchases',
