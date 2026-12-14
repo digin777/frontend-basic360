@@ -54,6 +54,16 @@ export function SchedulePanel({ storeId, canPlan, refreshKey }: { storeId: strin
   }, [storeId, weekStart, weekEnd, canPlan, showError]);
   useEffect(() => { void load(); }, [load, refreshKey]);
 
+  // Repeating shifts the server found missing are saved a moment after the read that showed them: look again until they are real.
+  const waiting = rows.some((r) => r.pending);
+  const [looks, setLooks] = useState(0);
+  useEffect(() => { setLooks(0); }, [weekStart, refreshKey]);
+  useEffect(() => {
+    if (!waiting || looks >= 4) return;
+    const t = setTimeout(() => { setLooks((n) => n + 1); void load(true); }, 1200);
+    return () => clearTimeout(t);
+  }, [waiting, looks, load]);
+
   // People shown: everyone who can work here (when the viewer may plan), plus anyone who has a shift this week.
   const people = useMemo(() => {
     const map = new Map<string, { id: string; name: string; exempt: boolean }>();
@@ -111,7 +121,7 @@ export function SchedulePanel({ storeId, canPlan, refreshKey }: { storeId: strin
                               key={a.id}
                               type="button"
                               disabled={!canPlan}
-                              onClick={() => setEditing(a)}
+                              onClick={() => (a.pending ? showError('Still saving', 'This repeating shift is being saved. Try again in a moment.') : setEditing(a))}
                               title={a.notes ?? undefined}
                               className={`w-full rounded-lg px-2 py-1 text-left text-xs leading-tight text-white ${a.locked ? 'opacity-60' : 'hover:brightness-110'} disabled:cursor-default`}
                               style={{ background: colorOf(a) }}

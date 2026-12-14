@@ -29,6 +29,8 @@ export interface PlannedShift {
   locked: boolean;
   /** Set when the shift comes from a weekly repeating pattern. Adjusting its times detaches it from the pattern. */
   patternId?: string | null;
+  /** A repeating shift the server is still saving (it has no real id yet): shown, but it cannot be edited for a moment. */
+  pending?: boolean;
 }
 
 export interface RosterPerson {
@@ -288,6 +290,9 @@ export interface AttendanceCorrection {
   correctedByName: string | null;
   createdAt: string;
 }
+export interface AttendanceRegisterCell { status: AttendanceStatus; workedMinutes: number; shifts: number; flags: string[] }
+/** People down, days across, one cell per person per day (a day with nothing has no cell). */
+export interface AttendanceRegister { days: string[]; people: Array<{ userId: string; name: string; cells: Record<string, AttendanceRegisterCell> }> }
 export interface AttendanceReport {
   timezone: string;
   from: string;
@@ -303,6 +308,8 @@ export interface AttendanceReport {
   locks: AttendanceLock[];
   /** These are the figures stored when the period was locked, not a recalculation. */
   frozen: boolean;
+  /** Only when the register was asked for. */
+  register?: AttendanceRegister | null;
 }
 
 const base = (storeId: string) => `/api/v1/stores/${storeId}/shifts`;
@@ -354,8 +361,8 @@ export const shiftScheduleApi = {
   listSkips: (storeId: string, from: string, to: string, userId?: string): Promise<ApiResponse<{ skips: Array<{ userId: string; userName: string; date: string }> }>> =>
     apiClient.get(`${base(storeId)}/schedule/skips${buildQuery({ from, to, userId })}`),
 
-  attendance: (storeId: string, q: { from: string; to: string; userId?: string; graceMinutes?: number }): Promise<ApiResponse<AttendanceReport>> =>
-    apiClient.get(`${base(storeId)}/reports/attendance${buildQuery({ from: q.from, to: q.to, userId: q.userId, graceMinutes: q.graceMinutes })}`),
+  attendance: (storeId: string, q: { from: string; to: string; userId?: string; graceMinutes?: number; register?: boolean }): Promise<ApiResponse<AttendanceReport>> =>
+    apiClient.get(`${base(storeId)}/reports/attendance${buildQuery({ from: q.from, to: q.to, userId: q.userId, graceMinutes: q.graceMinutes, register: q.register ? '1' : undefined })}`),
 
   correct: (storeId: string, body: { workedId: string; clockIn?: string; clockOut?: string; breakMinutes?: number; reason: string }): Promise<ApiResponse<unknown>> =>
     apiClient.post(`${base(storeId)}/reports/corrections`, body),

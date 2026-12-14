@@ -15,6 +15,7 @@ import { shiftScheduleApi, type AttendancePerson, type AttendanceReport, type At
 import { addDays, clockTime, dayLabel, mondayOf, todayIn } from '@/lib/shiftTime';
 import { useCanManage } from '@/hooks/useCanManage';
 import { CorrectDialog, CorrectionHistory, LockDialog, PeriodsCard } from './AttendanceClose';
+import { AttendanceRegisterGrid } from './AttendanceRegister';
 
 const TH = 'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-neutral-500';
 const TD = 'px-4 py-3 text-sm tabular-nums whitespace-nowrap';
@@ -86,25 +87,26 @@ export function AttendancePanel({ storeId, refreshKey }: { storeId: string; refr
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<AttendancePerson | null>(null);
   const [locking, setLocking] = useState(false);
+  const [view, setView] = useState<'summary' | 'register'>('summary');
   const [bump, setBump] = useState(0); // a correction or lock happened: everything re-reads
   const canClose = useCanManage('shifts.close');
 
   const range = preset === 'custom' ? custom : rangeFor(preset, today);
   const days = Math.round((Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / 86_400_000) + 1;
-  const rangeProblem = !range.from || !range.to ? 'Choose the dates.' : range.to < range.from ? 'The last day is before the first day.' : days > 93 ? 'Choose at most 93 days.' : null;
+  const rangeProblem = !range.from || !range.to ? 'Choose the dates.' : range.to < range.from ? 'The last day is before the first day.' : days > 93 ? 'Choose at most 93 days.' : view === 'register' && days > 31 ? 'The register shows at most 31 days. Choose a shorter period, or switch to Summary.' : null;
 
   const load = useCallback(async () => {
     if (rangeProblem) { setLoading(false); return; }
     setLoading(true);
     try {
-      const res = await shiftScheduleApi.attendance(storeId, { from: range.from, to: range.to, graceMinutes: grace });
+      const res = await shiftScheduleApi.attendance(storeId, { from: range.from, to: range.to, graceMinutes: grace, register: view === 'register' });
       setReport(res.data ?? null);
     } catch (err) {
       showError('Could not load the report', getErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [storeId, range.from, range.to, grace, rangeProblem, showError]);
+  }, [storeId, range.from, range.to, grace, rangeProblem, view, showError]);
   useEffect(() => { void load(); }, [load, refreshKey, bump]);
 
   const t = report?.totals;
@@ -119,6 +121,14 @@ export function AttendancePanel({ storeId, refreshKey }: { storeId: string; refr
   return (
     <div>
       <div className="flex flex-col lg:flex-row lg:items-start gap-3 px-6 py-4 border-b border-neutral-200 dark:border-neutral-700">
+        <div role="group" aria-label="View" className="inline-flex shrink-0 rounded-xl border border-neutral-200 p-0.5 dark:border-neutral-700 lg:mt-6">
+          {(['summary', 'register'] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${view === v ? 'bg-primary-50 text-primary-700 dark:bg-primary-500/15 dark:text-primary-200' : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-300'}`}>
+              {v === 'summary' ? 'Summary' : 'Register'}
+            </button>
+          ))}
+        </div>
         <div className="w-full lg:w-48">
           <Select label="Period" value={preset} onChange={(e) => setPreset(e.target.value as Preset)}>
             {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -176,6 +186,11 @@ export function AttendancePanel({ storeId, refreshKey }: { storeId: string; refr
               </div>
             ))}
           </div>
+          {view === 'register' ? (
+            report.register
+              ? <AttendanceRegisterGrid register={report.register} onPerson={(id) => { const p = report.people.find((x) => x.userId === id); if (p) setDetail(p); }} />
+              : <p className="p-8 text-center text-sm text-neutral-500">Loading the register…</p>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
@@ -209,6 +224,7 @@ export function AttendancePanel({ storeId, refreshKey }: { storeId: string; refr
               </tbody>
             </table>
           </div>
+          )}
           <p className="px-6 py-4 text-xs text-neutral-500">
             {dayLabel(report.from)} – {dayLabel(report.to)} in this store&apos;s time zone ({report.timezone}). Missed means a planned shift that is over with no clock-in.
             Hours are clock-in to clock-out minus breaks. Click a person for the day-by-day list.

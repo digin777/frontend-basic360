@@ -47,6 +47,8 @@ export interface DrawerRow {
   varianceExplanation: string | null;
   closingNotes: string | null;
   reviewNotes: string | null;
+  /** A manager has to approve this drawer (counted further off than the store allows, or counted blind). Not sent to a blind cashier. */
+  needsApproval?: boolean;
   transactionCount: number | null;
   /** Cash added, paid out or dropped to the safe during the session. */
   cashMovements?: CashMovementTotals;
@@ -65,8 +67,8 @@ export const shiftApi = {
   listShifts: (storeId: string, params?: { page?: number; limit?: number; status?: string }): Promise<ApiResponse<Paged<ShiftRow>>> =>
     apiClient.get(`${base(storeId)}/shifts${buildQuery({ ...params })}`),
 
-  listDrawers: (storeId: string, params?: { page?: number; limit?: number; status?: string }): Promise<ApiResponse<Paged<DrawerRow>>> =>
-    apiClient.get(`${base(storeId)}/cash-drawer${buildQuery({ ...params })}`),
+  listDrawers: (storeId: string, params?: { page?: number; limit?: number; status?: string; needsApproval?: boolean }): Promise<ApiResponse<Paged<DrawerRow>>> =>
+    apiClient.get(`${base(storeId)}/cash-drawer${buildQuery({ ...params, needsApproval: params?.needsApproval ? '1' : undefined })}`),
 
   clockOut: (storeId: string, shiftId: string): Promise<ApiResponse<unknown>> =>
     apiClient.post(`${base(storeId)}/shifts/${shiftId}/clock-out`, {}),

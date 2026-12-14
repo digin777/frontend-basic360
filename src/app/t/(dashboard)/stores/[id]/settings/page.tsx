@@ -94,37 +94,83 @@ function Section({ title, description, dirty, saving, readOnly, onSave, onReset,
   );
 }
 
-/** Store rule: tills may only sell while the cashier has an open cash drawer. Saved on its own (settings JSON). */
+/** The store's cash rules as saved (settings.cashPolicy). Off by default. `varianceLimit` is money units, '' = no limit. */
+function readCashPolicy(settings: Store['settings']): { blindCount: boolean; varianceLimit: string } {
+  const raw = (settings as { cashPolicy?: { blindCount?: unknown; varianceLimit?: unknown } } | undefined)?.cashPolicy;
+  return { blindCount: raw?.blindCount === true, varianceLimit: typeof raw?.varianceLimit === 'number' ? String(raw.varianceLimit) : '' };
+}
+
+/** What is wrong with the limit as typed, or null. Mirrors the API (0 to 1,000,000, two decimals). */
+function limitProblem(raw: string): string | null {
+  if (raw.trim() === '') return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return 'Enter an amount of 0 or more, or leave it empty for no limit.';
+  if (n > 1_000_000) return 'That is more than the largest limit allowed (1,000,000).';
+  if (!/^\d+(\.\d{1,2})?$/.test(raw.trim())) return 'Use at most two decimals.';
+  return null;
+}
+
+/** Store cash-drawer rules. Saved on their own (settings JSON): selling needs an open drawer, blind counting, and a variance limit. */
 function DrawerPolicy({ store, readOnly, onSaved }: { store: Store; readOnly: boolean; onSaved: (s: Store) => void }) {
   const { success, error: showError } = useToast();
   const saved = store.settings?.requireOpenDrawer === true;
+  const savedCash = useMemo(() => readCashPolicy(store.settings), [store.settings]);
   const [value, setValue] = useState(saved);
+  const [blind, setBlind] = useState(savedCash.blindCount);
+  const [limit, setLimit] = useState(savedCash.varianceLimit);
   const [saving, setSaving] = useState(false);
-  useEffect(() => setValue(saved), [saved]);
+  useEffect(() => { setValue(saved); setBlind(savedCash.blindCount); setLimit(savedCash.varianceLimit); }, [saved, savedCash]);
+  const problem = limitProblem(limit);
+  const dirty = value !== saved || blind !== savedCash.blindCount || limit.trim() !== savedCash.varianceLimit;
   const save = async () => {
+    if (problem) return showError('Check the limit', problem);
     setSaving(true);
     try {
-      const res = await storeApi.update(store.id, { settings: { requireOpenDrawer: value } });
+      const res = await storeApi.update(store.id, {
+        settings: { requireOpenDrawer: value, cashPolicy: { blindCount: blind, varianceLimit: limit.trim() === '' ? null : Number(limit) } },
+      });
       if (res.data?.store) onSaved(res.data.store);
-      success('Cash drawer rule saved', value ? 'Cashiers must open a drawer to sell' : 'Cashiers can sell without a drawer');
+      success('Cash drawer rules saved');
     } catch (err) {
       showError('Could not save', getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
+  const discard = () => { setValue(saved); setBlind(savedCash.blindCount); setLimit(savedCash.varianceLimit); };
   return (
     <Card>
-      <CardHeader title="Cash drawer" description="Control when this store's tills are allowed to sell" />
+      <CardHeader title="Cash drawer" description="Control when this store's tills may sell and how drawers are counted" />
       <CardContent>
-        <Toggle
-          label="Require an open cash drawer to sell"
-          hint="Cashiers must clock in and open a drawer first. A till that cannot reach the server keeps selling and syncs later."
-          checked={value}
-          disabled={readOnly}
-          onChange={setValue}
-        />
-        {!readOnly && <SectionFooter dirty={value !== saved} saving={saving} onDiscard={() => setValue(saved)} onSave={save} />}
+        <div className="space-y-3">
+          <Toggle
+            label="Require an open cash drawer to sell"
+            hint="Cashiers must clock in and open a drawer first. A till that cannot reach the server keeps selling and syncs later."
+            checked={value}
+            disabled={readOnly}
+            onChange={setValue}
+          />
+          <Toggle
+            label="Count drawers blind"
+            hint="Cashiers are not shown what the drawer should hold, or how far off their count is, so they cannot adjust it to match. Any difference is sent to a manager to approve. Managers still see everything."
+            checked={blind}
+            disabled={readOnly}
+            onChange={setBlind}
+          />
+          <div className="rounded-xl border border-neutral-200 dark:border-neutral-700 p-3">
+            <Input
+              label="Manager approval above (optional)"
+              inputMode="decimal"
+              placeholder="No limit"
+              value={limit}
+              disabled={readOnly}
+              onChange={(e) => setLimit(e.target.value.replace(/[^0-9.]/g, ''))}
+              error={problem ?? undefined}
+              helperText={problem ? undefined : `A drawer counted further off than this, over or short, must be approved by a manager with a note. ${blind ? 'With blind counting and no limit, any difference needs approval.' : 'Leave empty for no limit.'}`}
+            />
+          </div>
+        </div>
+        {!readOnly && <SectionFooter dirty={dirty} saving={saving} onDiscard={discard} onSave={save} />}
       </CardContent>
     </Card>
   );

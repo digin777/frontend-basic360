@@ -87,7 +87,8 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
         setShifts(res.data?.data ?? []);
         setPagination(res.data?.pagination);
       } else {
-        const res = await shiftApi.listDrawers(storeId, { page, limit: PAGE_SIZE, status: status || undefined });
+        // "Needs approval" is closed drawers a manager must sign off (counted further off than the store allows).
+        const res = await shiftApi.listDrawers(storeId, status === 'approval' ? { page, limit: PAGE_SIZE, needsApproval: true } : { page, limit: PAGE_SIZE, status: status || undefined });
         setDrawers(res.data?.data ?? []);
         setPagination(res.data?.pagination);
       }
@@ -220,6 +221,7 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
                   <>
                     <option value="open">Open</option>
                     <option value="closed">Needs review</option>
+                    <option value="approval">Needs approval</option>
                     <option value="reconciled">Reconciled</option>
                   </>
                 )}
@@ -326,11 +328,11 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
                         <td className={`px-6 py-4 text-right text-sm tabular-nums font-medium ${variance === null || variance === 0 ? 'text-neutral-500' : variance < 0 ? 'text-error-600' : 'text-warning-600'}`}>
                           {variance === null ? '—' : formatMoney(variance, d.currency)}
                         </td>
-                        <td className="px-6 py-4"><Badge variant={st.variant} size="sm">{st.label}</Badge></td>
+                        <td className="px-6 py-4">{d.status === 'closed' && d.needsApproval ? <Badge variant="error" size="sm">Needs approval</Badge> : <Badge variant={st.variant} size="sm">{st.label}</Badge>}</td>
                         {canManage && (
                           <td className="px-6 py-4 text-right">
                             {d.status === 'closed' && (
-                              <Button variant="outline" size="sm" onClick={() => { setReviewing(d); setNotes(''); }}>Review</Button>
+                              <Button variant="outline" size="sm" onClick={() => { setReviewing(d); setNotes(''); }}>{d.needsApproval ? 'Approve' : 'Review'}</Button>
                             )}
                           </td>
                         )}
@@ -348,17 +350,22 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
       <Modal
         isOpen={!!reviewing}
         onClose={() => setReviewing(null)}
-        title="Review cash drawer"
+        title={reviewing?.needsApproval ? 'Approve cash drawer' : 'Review cash drawer'}
         description={reviewing ? `${reviewing.sessionNumber} · ${reviewing.cashierName ?? 'Cashier'}` : undefined}
         footer={
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={() => setReviewing(null)} disabled={busy}>Cancel</Button>
-            <Button onClick={submitReview} disabled={busy}>{busy ? 'Saving…' : 'Mark reconciled'}</Button>
+            <Button onClick={submitReview} disabled={busy || (!!reviewing?.needsApproval && notes.trim().length < 5)}>{busy ? 'Saving…' : reviewing?.needsApproval ? 'Approve drawer' : 'Mark reconciled'}</Button>
           </div>
         }
       >
         {reviewing && (
           <div className="space-y-4 text-sm">
+            {reviewing.needsApproval && (
+              <p role="alert" className="rounded-xl bg-error-50 dark:bg-error-500/10 px-4 py-3 text-error-600">
+                This drawer was counted further off than this store allows{reviewing.cashierName ? `, by ${reviewing.cashierName}` : ''}. Check the count, then write why you accept it. Someone other than the cashier has to approve it.
+              </p>
+            )}
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
               <dt className="text-neutral-500">Expected cash</dt>
               <dd className="text-right tabular-nums">{formatMoney(reviewing.expectedCash ?? 0, reviewing.currency)}</dd>
@@ -402,7 +409,7 @@ export default function StoreShiftsPage({ params }: { params: Promise<{ id: stri
               </p>
             )}
             <div>
-              <label htmlFor="review-notes" className="block text-xs font-medium text-neutral-500 mb-1">Review notes (optional)</label>
+              <label htmlFor="review-notes" className="block text-xs font-medium text-neutral-500 mb-1">{reviewing.needsApproval ? 'Why you approve it (required, at least 5 characters)' : 'Review notes (optional)'}</label>
               <textarea
                 id="review-notes"
                 rows={3}
