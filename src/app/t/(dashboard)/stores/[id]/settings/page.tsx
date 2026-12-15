@@ -177,6 +177,85 @@ function DrawerPolicy({ store, readOnly, onSaved }: { store: Store; readOnly: bo
   );
 }
 
+/** The store's POS screen-lock policy as saved (settings.posLock). 0 = off / never. */
+function readPosLock(settings: Store['settings']): { idle: number; valid: number } {
+  const raw = (settings as { posLock?: { idleMinutes?: unknown; pinValidMinutes?: unknown } } | undefined)?.posLock;
+  const whole = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), max) : 0);
+  return { idle: whole(raw?.idleMinutes, 120), valid: whole(raw?.pinValidMinutes, 1440) };
+}
+
+/** A whole number of minutes between 1 and `max`, or what is wrong with what was typed. */
+function minutesProblem(raw: string, max: number): string | null {
+  if (!/^\d+$/.test(raw.trim()) || Number(raw) < 1 || Number(raw) > max) return `Enter a whole number of minutes from 1 to ${max}.`;
+  return null;
+}
+
+/**
+ * POS screen lock: tills lock themselves when idle, and a cashier opens one again with their own PIN. Saved on its own under
+ * `settings.posLock`. Off by default. A till can be set stricter than this, never looser.
+ */
+function ScreenLockRules({ store, readOnly, onSaved }: { store: Store; readOnly: boolean; onSaved: (s: Store) => void }) {
+  const { success, error: showError } = useToast();
+  const saved = useMemo(() => readPosLock(store.settings), [store.settings]);
+  const [idleOn, setIdleOn] = useState(saved.idle > 0);
+  const [idle, setIdle] = useState(String(saved.idle || 5));
+  const [validOn, setValidOn] = useState(saved.valid > 0);
+  const [valid, setValid] = useState(String(saved.valid || 60));
+  const [saving, setSaving] = useState(false);
+  const reset = () => { setIdleOn(saved.idle > 0); setIdle(String(saved.idle || 5)); setValidOn(saved.valid > 0); setValid(String(saved.valid || 60)); };
+  useEffect(reset, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const idleProblem = idleOn ? minutesProblem(idle, 120) : null;
+  const validProblem = validOn ? minutesProblem(valid, 1440) : null;
+  const next = { idleMinutes: idleOn && !idleProblem ? Number(idle) : 0, pinValidMinutes: validOn && !validProblem ? Number(valid) : 0 };
+  const dirty = next.idleMinutes !== saved.idle || next.pinValidMinutes !== saved.valid;
+  const save = async () => {
+    if (idleProblem || validProblem) return showError('Check the minutes', idleProblem ?? validProblem ?? '');
+    setSaving(true);
+    try {
+      const res = await storeApi.update(store.id, { settings: { posLock: next } });
+      if (res.data?.store) onSaved(res.data.store);
+      success('Screen lock saved', next.idleMinutes ? `Tills lock after ${next.idleMinutes} minute${next.idleMinutes === 1 ? '' : 's'} without use` : 'Tills do not lock by themselves');
+    } catch (err) {
+      showError('Could not save', getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader title="POS screen lock" description="Lock tills that are left alone. Each cashier opens their till again with their own PIN." />
+      <CardContent>
+        <div className="space-y-4">
+          <Toggle
+            label="Lock a till that has been idle"
+            hint="The till locks itself after this long without use, never in the middle of a payment. The cart, shift and drawer are kept. Cashiers can lock sooner from the till, but never later."
+            checked={idleOn}
+            disabled={readOnly}
+            onChange={setIdleOn}
+          />
+          {idleOn && (
+            <Input id="lock-idle-minutes" label="Lock after (minutes)" inputMode="numeric" value={idle} disabled={readOnly}
+              onChange={(e) => setIdle(e.target.value.replace(/\D/g, ''))} error={idleProblem ?? undefined}
+              helperText={idleProblem ? undefined : 'A cashier needs a PIN for this to take effect on their till. They are asked to set one when they sign in.'} />
+          )}
+          <Toggle
+            label="Ask for the password after a long lock"
+            hint="A PIN is only a shortcut. After the till has been locked this long, the cashier must sign in with their password instead. A till with no network always accepts the PIN, so it can keep selling."
+            checked={validOn}
+            disabled={readOnly}
+            onChange={setValidOn}
+          />
+          {validOn && (
+            <Input id="lock-valid-minutes" label="A PIN works for (minutes)" inputMode="numeric" value={valid} disabled={readOnly}
+              onChange={(e) => setValid(e.target.value.replace(/\D/g, ''))} error={validProblem ?? undefined} />
+          )}
+        </div>
+        {!readOnly && <SectionFooter dirty={dirty} saving={saving} onDiscard={reset} onSave={save} />}
+      </CardContent>
+    </Card>
+  );
+}
+
 /**
  * Store rule: who may clock in when. Saved on its own under `settings.shiftPolicy`. Off by default, so a store that never
  * turns it on behaves exactly as before.
@@ -566,6 +645,8 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
         {/* The rule needs the Shifts & cash drawer module: without it there is no way to open a drawer */}
         {moduleEnabled('shifts') && <DrawerPolicy store={store} readOnly={readOnly} onSaved={hydrate} />}
         {moduleEnabled('shifts') && <ShiftRules store={store} readOnly={readOnly} onSaved={hydrate} />}
+
+        <ScreenLockRules store={store} readOnly={readOnly} onSaved={hydrate} />
 
         <BillFormatSettings store={store} currency={store.currency ?? 'USD'} readOnly={readOnly} onSaved={hydrate} />
 
