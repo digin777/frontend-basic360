@@ -1,16 +1,9 @@
-import React from 'react';
+'use client';
 
-const ReportsPage = () => {
-  return (
-    <div>
-      <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">
-        Reports
-      </h1>
-      <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-        View store analytics and performance reports.
-      </p>
-    </div>
-  );
-};
+import { use } from 'react';
+import { ReportsView } from '@/components/reports/ReportsView';
 
-export default ReportsPage;
+export default function StoreReportsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id: storeId } = use(params);
+  return <ReportsView storeId={storeId} />;
+}

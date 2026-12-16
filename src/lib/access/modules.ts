@@ -8,6 +8,7 @@ export const MODULE_INFO: Record<string, { label: string; description: string }>
   storePrices: { label: 'Store prices', description: 'Per-store selling prices.' },
   shifts: { label: 'Shifts & cash drawer', description: 'Clock in/out, cash drawer counts and reconciliation.' },
   audit: { label: 'Audit log', description: 'Company activity log.' },
+  reports: { label: 'Reports', description: 'Sales dashboard and sales, product and cashier reports.' },
 };
 
 export const moduleLabel = (key: string): string => MODULE_INFO[key]?.label ?? key;

@@ -48,7 +48,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   { pattern: '/stores/:id/cash-drawer', access: 'authenticated', module: 'shifts', note: 'Cash drawers and the day cash-up: cashiers see their own drawers; managers (shifts.review) see everyone' },
   { pattern: '/stores/:id/sales', access: need('stores.view'), note: 'Placeholder until Sales gets its own permission' },
   { pattern: '/stores/:id/purchases', access: need('stores.view'), note: 'Placeholder until Purchases gets its own permission' },
-  { pattern: '/stores/:id/reports', access: need('stores.view'), note: 'Placeholder until Reports gets its own permission' },
+  { pattern: '/stores/:id/reports', access: need('reports.view'), module: 'reports', note: 'Sales dashboard and the sales, product and cashier reports. Profit and margins need reports.profit on top' },
 
   { pattern: '/users', access: need('users.view') },
   { pattern: '/roles', access: need('roles.view') },
