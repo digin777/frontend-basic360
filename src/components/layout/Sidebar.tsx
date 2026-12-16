@@ -4,24 +4,10 @@ import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
-import {
-  LayoutDashboard,
-  Users,
-  UserRound,
-  Shield,
-  Settings,
-  Building2,
-  ChevronRight,
-  Store,
-  Receipt,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Package,
-  FolderTree,
-  Truck,
-} from 'lucide-react';
+import { Building2, ChevronRight, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import type { NavItem } from '@/types';
 import { usePermissions } from '@/context/PermissionsContext';
+import { mainNavItems, catalogNavItems, administrationNavItems } from '@/lib/navigation';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -33,25 +19,6 @@ interface SidebarProps {
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }
-
-const mainNavItems: NavItem[] = [
-  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { label: 'Stores', href: '/stores', icon: Store },
-  { label: 'Customers', href: '/customers', icon: UserRound },
-];
-
-const catalogNavItems: NavItem[] = [
-  { label: 'Products', href: '/products', icon: Package },
-  { label: 'Categories', href: '/categories', icon: FolderTree },
-  { label: 'Suppliers', href: '/suppliers', icon: Truck },
-  { label: 'Tax Rates', href: '/tax-rates', icon: Receipt },
-];
-
-const administrationNavItems: NavItem[] = [
-  { label: 'Users', href: '/users', icon: Users, permission: 'users.view' },
-  { label: 'Roles & Permissions', href: '/roles', icon: Shield, permission: 'roles.view' },
-  { label: 'Settings', href: '/settings', icon: Settings },
-];
 
 export const Sidebar = ({
   isOpen,

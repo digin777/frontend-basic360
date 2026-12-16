@@ -3,24 +3,9 @@
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import {
-  LayoutDashboard,
-  Package,
-  ShoppingCart,
-  TrendingUp,
-  Users,
-  BarChart3,
-  Settings,
-  ArrowLeft,
-  ChevronRight,
-  Store,
-  Tags,
-  Wallet,
-  Clock,
-  UserCog,
-} from 'lucide-react';
-import type { NavItem } from '@/types';
+import { ArrowLeft, ChevronRight, Store } from 'lucide-react';
 import { usePermissions } from '@/context/PermissionsContext';
+import { getStoreNavItems } from '@/lib/navigation';
 import { StoreThumb } from '@/components/ui/StoreThumb';
 
 interface StoreSidebarProps {
@@ -31,63 +16,6 @@ interface StoreSidebarProps {
   /** The store's uploaded logo or picture; the default tile shows without one. */
   imageUrl?: string | null;
 }
-
-const getStoreNavItems = (storeId: string): NavItem[] => [
-  {
-    label: 'Overview',
-    href: `/stores/${storeId}`,
-    icon: LayoutDashboard,
-  },
-  {
-    label: 'Inventory',
-    href: `/stores/${storeId}/inventory`,
-    icon: Package,
-  },
-  {
-    label: 'Prices',
-    href: `/stores/${storeId}/prices`,
-    icon: Tags,
-  },
-  {
-    label: 'Sales',
-    href: `/stores/${storeId}/sales`,
-    icon: TrendingUp,
-  },
-  {
-    label: 'Cash Drawer',
-    href: `/stores/${storeId}/cash-drawer`,
-    icon: Wallet,
-  },  {
-    label: 'Shifts',
-    href: `/stores/${storeId}/shifts`,
-    icon: Clock,
-  },
-  {
-    label: 'Purchases',
-    href: `/stores/${storeId}/purchases`,
-    icon: ShoppingCart,
-  },
-  {
-    label: 'Staff',
-    href: `/stores/${storeId}/staff`,
-    icon: UserCog,
-  },
-  {
-    label: 'Customers',
-    href: `/stores/${storeId}/customers`,
-    icon: Users,
-  },
-  {
-    label: 'Reports',
-    href: `/stores/${storeId}/reports`,
-    icon: BarChart3,
-  },
-  {
-    label: 'Settings',
-    href: `/stores/${storeId}/settings`,
-    icon: Settings,
-  },
-];
 
 export const StoreSidebar = ({ storeId, storeName, currency, imageUrl }: StoreSidebarProps) => {
   const pathname = usePathname();

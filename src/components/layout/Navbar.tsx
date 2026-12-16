@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { GlobalSearch } from './GlobalSearch';
 import {
   Menu,
   X,
@@ -14,8 +15,6 @@ import {
   User,
   Settings,
   Bell,
-  Search,
-  Command,
 } from 'lucide-react';
 import type { User as UserType } from '@/types';
 
@@ -87,26 +86,7 @@ export const Navbar = ({ user, onLogout, onMenuToggle, isSidebarOpen }: NavbarPr
 
             {/* Search bar */}
             <div className="hidden md:flex flex-1 max-w-md mx-4">
-              <div className="relative w-full">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                <input
-                  type="text"
-                  placeholder="Search..."
-                  className={cn(
-                    'w-full pl-10 pr-12 py-2 rounded-xl',
-                    'bg-neutral-100 dark:bg-neutral-800',
-                    'border border-transparent',
-                    'text-sm text-neutral-900 dark:text-white',
-                    'placeholder:text-neutral-400',
-                    'focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500',
-                    'transition-all'
-                  )}
-                />
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 text-neutral-400">
-                  <Command className="h-3 w-3" />
-                  <span className="text-xs">K</span>
-                </div>
-              </div>
+              <GlobalSearch />
             </div>
 
             {/* Right side */}
