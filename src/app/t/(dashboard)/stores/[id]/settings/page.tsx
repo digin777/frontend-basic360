@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { ImageUpload } from '@/components/ui/ImageUpload';
 import { Input } from '@/components/ui/Input';
 import { Select, selectClassName } from '@/components/ui/Select';
+import { TimeZoneSelect } from '@/components/ui/TimeZoneSelect';
 import { Badge } from '@/components/ui/Badge';
 import { LoadingPage } from '@/components/ui/Loading';
 import { storeApi } from '@/lib/api/stores';
@@ -404,11 +405,6 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
     return () => { cancelled = true; };
   }, [id, hydrate]);
 
-  const timezones = useMemo<string[]>(() => {
-    const fn = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf;
-    return fn ? fn('timeZone') : [];
-  }, []);
-
   const initial = useMemo(() => (store ? toForm(store) : null), [store]);
   const initialHours = useMemo(() => (store ? parseHours(store.operatingHours) : null), [store]);
 
@@ -585,8 +581,13 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
             <Input label="Postal code" value={form.postalCode} onChange={(e) => set('postalCode', e.target.value)} />
             <Input label="Country (ISO code)" value={form.country} maxLength={2} onChange={(e) => set('country', e.target.value.toUpperCase())} error={errors.country} />
             <div className="sm:col-span-2">
-              <Input label="Time zone" list="tz-list" value={form.timezone} onChange={(e) => set('timezone', e.target.value)} placeholder="e.g. America/New_York" />
-              <datalist id="tz-list">{timezones.map((z) => <option key={z} value={z} />)}</datalist>
+              <TimeZoneSelect
+                value={form.timezone}
+                onChange={(z) => set('timezone', z)}
+                helperText={form.timezone !== initial.timezone
+                  ? 'Shifts and cash-ups already saved keep their times and dates, so they can look different in the new zone. Locked periods keep the old zone. Change this before real shifts are planned if you can.'
+                  : 'Shifts, schedules, reports and cash-up days all use this zone.'}
+              />
             </div>
             <Input label="Manager name" value={form.managerName} onChange={(e) => set('managerName', e.target.value)} />
             <Input label="Manager phone" value={form.managerPhone} onChange={(e) => set('managerPhone', e.target.value)} />

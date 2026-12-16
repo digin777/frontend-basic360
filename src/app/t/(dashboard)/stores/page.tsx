@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { TimeZoneSelect } from '@/components/ui/TimeZoneSelect';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { TableSkeleton } from '@/components/ui/Loading';
@@ -50,15 +51,6 @@ const STORE_TYPES = [
   { value: 'online', label: 'Online' },
   { value: 'popup', label: 'Pop-up' },
   { value: 'franchise', label: 'Franchise' },
-];
-
-
-const TIMEZONES = [
-  'UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
-  'America/Toronto', 'America/Sao_Paulo', 'America/Mexico_City',
-  'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Europe/Moscow',
-  'Asia/Tokyo', 'Asia/Shanghai', 'Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore',
-  'Australia/Sydney', 'Pacific/Auckland', 'Africa/Johannesburg',
 ];
 
 const initialFormData: CreateStoreData = {
@@ -749,12 +741,7 @@ export default function StoresPage() {
                   {CURRENCIES.map((c) => (<option key={c} value={c}>{c}</option>))}
                 </select>
               </div>
-              <div className="w-full">
-                <label htmlFor="timezone" className="block text-sm font-medium text-neutral-700 dark:text-neutral-200 mb-1.5">Timezone</label>
-                <select id="timezone" name="timezone" value={formData.timezone} onChange={handleFormChange} className="w-full rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-4 py-2.5 text-sm text-neutral-900 dark:text-white transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 hover:border-neutral-400 dark:hover:border-neutral-600">
-                  {TIMEZONES.map((tz) => (<option key={tz} value={tz}>{tz}</option>))}
-                </select>
-              </div>
+              <TimeZoneSelect value={formData.timezone ?? 'UTC'} onChange={(z) => setFormData((p) => ({ ...p, timezone: z }))} />
               <Input label="Locale" name="locale" value={formData.locale} onChange={handleFormChange} placeholder="en-US" helperText="e.g. en-US, fr-FR" />
             </div>
           </div>
