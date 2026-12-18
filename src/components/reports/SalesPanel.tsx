@@ -35,10 +35,15 @@ export function SalesPanel({ storeId, today }: { storeId: string; today: string 
   const { data: r, loading } = useReport(() => reportsApi.sales(storeId, { from: range.from, to: range.to, groupBy: groupBy || undefined }), [storeId, range.from, range.to, groupBy], { skip: !!problem });
   const cur = r?.currency ?? 'USD';
   const by = r?.groupBy ?? 'day';
-  const bars = useMemo<BarDatum[]>(() => (r ? r.series.map((s) => ({
-    key: s.key, label: bucketLabel(s.key, by), value: s.netInCents, partial: s.partial,
-    detail: [`${s.sales} sale${s.sales === 1 ? '' : 's'}, ${money(s.grossInCents, cur)} with tax`, ...(s.refunds ? [`${s.refunds} refund${s.refunds === 1 ? '' : 's'}, ${money(s.refundsInCents, cur)}`] : [])],
-  })) : []), [r, by, cur]);
+  const closed = useMemo(() => new Map((r?.closedDays ?? []).map((c) => [c.date, c.name])), [r]);
+  const bars = useMemo<BarDatum[]>(() => (r ? r.series.map((s) => {
+    // Only a daily bar can be marked: a week or month bar covers days that were open too.
+    const shut = by === 'day' && closed.has(s.key);
+    return {
+      key: s.key, label: bucketLabel(s.key, by), value: s.netInCents, partial: s.partial,
+      detail: [...(shut ? [`Closed${closed.get(s.key) ? `: ${closed.get(s.key)}` : ''}`] : []), `${s.sales} sale${s.sales === 1 ? '' : 's'}, ${money(s.grossInCents, cur)} with tax`, ...(s.refunds ? [`${s.refunds} refund${s.refunds === 1 ? '' : 's'}, ${money(s.refundsInCents, cur)}`] : [])],
+    };
+  }) : []), [r, by, cur, closed]);
   const hourBars = useMemo<BarDatum[]>(() => (r ? r.hours.map((h) => ({ key: String(h.hour), label: hourLabel(h.hour), value: h.grossInCents, detail: [`${h.count} sale${h.count === 1 ? '' : 's'}`] })) : []), [r]);
   const payTotal = r?.payments.reduce((a, p) => a + p.grossInCents, 0) ?? 0;
 
@@ -80,13 +85,18 @@ export function SalesPanel({ storeId, today }: { storeId: string; today: string 
                   <thead><tr className="bg-neutral-50 text-right dark:bg-neutral-800/50"><th className={`${TH} text-left`}>{by === 'day' ? 'Day' : by === 'week' ? 'Week from' : 'Month'}</th><th className={TH}>Sales</th><th className={TH}>Transactions</th><th className={TH}>Refunded</th><th className={TH}>Net</th></tr></thead>
                   <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
                     {r.series.map((s) => (
-                      <tr key={s.key} className="text-right tabular-nums"><td className="px-4 py-2 text-left">{s.key}{s.partial ? ' (not over yet)' : ''}</td><td className="px-4 py-2">{money(s.grossInCents, cur)}</td><td className="px-4 py-2">{s.sales}</td><td className="px-4 py-2">{money(s.refundsInCents, cur)}</td><td className="px-4 py-2">{money(s.netInCents, cur)}</td></tr>
+                      <tr key={s.key} className="text-right tabular-nums"><td className="px-4 py-2 text-left">{s.key}{s.partial ? ' (not over yet)' : ''}{by === 'day' && closed.has(s.key) ? ' (closed)' : ''}</td><td className="px-4 py-2">{money(s.grossInCents, cur)}</td><td className="px-4 py-2">{s.sales}</td><td className="px-4 py-2">{money(s.refundsInCents, cur)}</td><td className="px-4 py-2">{money(s.netInCents, cur)}</td></tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             ) : <BarChart data={bars} ariaLabel={`Net sales by ${by}`} format={(v) => money(v, cur)} labelEvery={Math.max(1, Math.ceil(bars.length / 12))} />}
             {r.series.some((s) => s.partial) && <div className="mt-2"><Legend items={[{ label: 'Lighter bar: the period is not over yet', className: 'bg-primary-500/60 dark:bg-primary-400/60' }]} /></div>}
+            {(r.closedDays?.length ?? 0) > 0 && (
+              <p className="mt-2 text-xs text-neutral-500">
+                Closed: {r.closedDays!.map((c) => `${c.date}${c.name ? ` (${c.name})` : ''}`).join(', ')}. Days without sales on these dates are not a slow trade.
+              </p>
+            )}
           </section>
 
           <div className="grid gap-6 lg:grid-cols-2">

@@ -18,7 +18,7 @@ describe('sidebar menus (baseline)', () => {
   });
   it('catalog group', () => {
     expect(plain(catalogNavItems).map((i) => [i.label, i.href])).toEqual([
-      ['Products', '/products'], ['Categories', '/categories'], ['Suppliers', '/suppliers'], ['Tax Rates', '/tax-rates'],
+      ['Products', '/products'], ['Categories', '/categories'], ['Suppliers', '/suppliers'], ['Tax Rates', '/tax-rates'], ['Promotions', '/promotions'], ['Price books', '/price-books'],
     ]);
   });
   it('administration group', () => {
@@ -31,7 +31,7 @@ describe('sidebar menus (baseline)', () => {
   it('store menu', () => {
     expect(plain(getStoreNavItems('S1')).map((i) => [i.label, i.href])).toEqual([
       ['Overview', '/stores/S1'], ['Inventory', '/stores/S1/inventory'], ['Prices', '/stores/S1/prices'],
-      ['Sales', '/stores/S1/sales'], ['Cash Drawer', '/stores/S1/cash-drawer'], ['Shifts', '/stores/S1/shifts'], ['Purchases', '/stores/S1/purchases'],
+      ['Sales', '/stores/S1/sales'], ['Cash Drawer', '/stores/S1/cash-drawer'], ['Shifts', '/stores/S1/shifts'], ['Stock control', '/stores/S1/stock'], ['Purchases', '/stores/S1/purchases'], ['Price changes', '/stores/S1/price-overrides'],
       ['Staff', '/stores/S1/staff'], ['Customers', '/stores/S1/customers'], ['Reports', '/stores/S1/reports'],
       ['Settings', '/stores/S1/settings'],
     ]);

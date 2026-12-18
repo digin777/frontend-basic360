@@ -56,6 +56,7 @@ const KEYWORDS: Record<string, string[]> = {
   Sales: ['orders', 'receipts', 'invoices', 'transactions'],
   'Cash Drawer': ['cash', 'drawer', 'till', 'cash up', 'register', 'float', 'safe', 'bank'],
   Shifts: ['shift', 'clock', 'roster', 'schedule', 'attendance', 'weekly', 'pattern', 'timesheet'],
+  'Stock control': ['stock', 'adjustment', 'stock take', 'count', 'transfer', 'shrinkage', 'write off'],
   Purchases: ['purchase orders', 'po', 'buying', 'procurement'],
   Staff: ['employees', 'cashiers', 'team'],
   Reports: ['analytics', 'statistics', 'insights'],

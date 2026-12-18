@@ -1,5 +1,6 @@
 'use client';
 
+import { storeHoursApi, type ResolvedDay } from '@/lib/api/storeHours';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarPlus, ChevronLeft, ChevronRight, Lock, Repeat, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -54,6 +55,16 @@ export function SchedulePanel({ storeId, canPlan, refreshKey }: { storeId: strin
   }, [storeId, weekStart, weekEnd, canPlan, showError]);
   useEffect(() => { void load(); }, [load, refreshKey]);
 
+  // Holidays and special hours for the week. Only a note on the screen, so a failure (no permission, offline) is silent.
+  const [dayInfo, setDayInfo] = useState<Record<string, ResolvedDay>>({});
+  useEffect(() => {
+    let live = true;
+    storeHoursApi.calendar(storeId, weekStart, weekEnd)
+      .then((r) => { if (live) setDayInfo(Object.fromEntries((r.data?.days ?? []).filter((d) => d.source === 'exception').map((d) => [d.date, d]))); })
+      .catch(() => { if (live) setDayInfo({}); });
+    return () => { live = false; };
+  }, [storeId, weekStart, weekEnd, refreshKey]);
+
   // Repeating shifts the server found missing are saved a moment after the read that showed them: look again until they are real.
   const waiting = rows.some((r) => r.pending);
   const [looks, setLooks] = useState(0);
@@ -100,7 +111,15 @@ export function SchedulePanel({ storeId, canPlan, refreshKey }: { storeId: strin
               <tr className="border-b border-neutral-200 dark:border-neutral-700">
                 <th className="sticky left-0 z-10 bg-white dark:bg-neutral-900 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-neutral-500 w-44">Person</th>
                 {days.map((d) => (
-                  <th key={d} className={`px-2 py-3 text-center text-xs font-semibold uppercase tracking-wider ${d === today ? 'text-primary-600' : 'text-neutral-500'}`}>{dayLabel(d)}</th>
+                  <th key={d} className={`px-2 py-3 text-center text-xs font-semibold uppercase tracking-wider ${d === today ? 'text-primary-600' : 'text-neutral-500'}`}>
+                    {dayLabel(d)}
+                    {dayInfo[d] && (
+                      <span className={`mt-0.5 block truncate text-[10px] font-medium normal-case tracking-normal ${dayInfo[d].status === 'closed' ? 'text-error-600' : 'text-info-600'}`}
+                        title={[dayInfo[d].name, dayInfo[d].status === 'closed' ? 'Closed' : dayInfo[d].ranges.map((r) => `${r.open}–${r.close}`).join(', '), dayInfo[d].note].filter(Boolean).join(' · ')}>
+                        {dayInfo[d].status === 'closed' ? 'Closed' : 'Special hours'}{dayInfo[d].name ? ` · ${dayInfo[d].name}` : ''}
+                      </span>
+                    )}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -114,7 +133,7 @@ export function SchedulePanel({ storeId, canPlan, refreshKey }: { storeId: strin
                   {days.map((d) => {
                     const items = cell(p.id, d);
                     return (
-                      <td key={d} className={`px-1.5 py-1.5 align-top ${d === today ? 'bg-primary-50/40 dark:bg-primary-500/5' : ''}`}>
+                      <td key={d} className={`px-1.5 py-1.5 align-top ${dayInfo[d]?.status === 'closed' ? 'bg-error-50/40 dark:bg-error-500/5' : d === today ? 'bg-primary-50/40 dark:bg-primary-500/5' : ''}`}>
                         <div className="space-y-1 min-h-[2.5rem]">
                           {items.map((a) => (
                             <button

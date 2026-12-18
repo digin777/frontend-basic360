@@ -4,6 +4,8 @@ import { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import { usePermissions } from '@/context/PermissionsContext';
 import { storeApi } from '@/lib/api/stores';
+import { storeHoursApi, type ResolvedDay } from '@/lib/api/storeHours';
+import { storeDayLabel } from '@/lib/storeHours';
 import { getErrorMessage } from '@/lib/api/index';
 import { useToast } from '@/components/ui/Toast';
 import { Card } from '@/components/ui/Card';
@@ -89,6 +91,13 @@ export default function StorePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
+  // Today as the store sees it (a holiday or special hours). Only a note: if it cannot be read the page is unchanged.
+  const [todayInfo, setTodayInfo] = useState<ResolvedDay | null>(null);
+  useEffect(() => {
+    let live = true;
+    storeHoursApi.today(id).then((r) => { if (live) setTodayInfo(r.data?.day ?? null); }).catch(() => { if (live) setTodayInfo(null); });
+    return () => { live = false; };
+  }, [id]);
   const { error: showError } = useToast();
   const { canAccess } = usePermissions();
 
@@ -462,6 +471,11 @@ export default function StorePage({
             <Clock className="h-4 w-4 text-primary-500" />
             Hours
           </h2>
+          {todayInfo && storeDayLabel(todayInfo) && (
+            <p role="status" className={cn('mb-3 rounded-lg px-3 py-2 text-sm font-medium', todayInfo.status === 'closed' ? 'bg-error-50 text-error-700 dark:bg-error-900/20 dark:text-error-300' : 'bg-info-50 text-info-700 dark:bg-info-900/20 dark:text-info-300')}>
+              {storeDayLabel(todayInfo)}{todayInfo.note ? ` · ${todayInfo.note}` : ''}
+            </p>
+          )}
           {hoursByDay.size === 0 ? (
             <p className="text-sm text-neutral-500">Hours are not set. Add them when you edit the store.</p>
           ) : (

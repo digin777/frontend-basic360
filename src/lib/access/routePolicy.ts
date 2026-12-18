@@ -34,6 +34,8 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   { pattern: '/products/:productId', access: need('products.view') },
   { pattern: '/categories', access: need('categories.view') },
   { pattern: '/suppliers', access: need('suppliers.view'), module: 'suppliers' },
+  { pattern: '/promotions', access: need('promotions.view'), module: 'promotions' },
+  { pattern: '/price-books', access: need('pricing.view'), module: 'pricing', note: 'Changing books and prices needs pricing.manage (checked on the page)' },
   { pattern: '/tax-rates', access: need('taxRates.view') },
 
   { pattern: '/stores', access: need('stores.view') },
@@ -47,7 +49,9 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   { pattern: '/stores/:id/shifts', access: 'authenticated', module: 'shifts', note: 'Worked shifts, roster and attendance: cashiers see their own shifts; managers (shifts.review) see everyone' },
   { pattern: '/stores/:id/cash-drawer', access: 'authenticated', module: 'shifts', note: 'Cash drawers and the day cash-up: cashiers see their own drawers; managers (shifts.review) see everyone' },
   { pattern: '/stores/:id/sales', access: need('stores.view'), note: 'Placeholder until Sales gets its own permission' },
-  { pattern: '/stores/:id/purchases', access: need('stores.view'), note: 'Placeholder until Purchases gets its own permission' },
+  { pattern: '/stores/:id/purchases', access: need('purchasing.view'), module: 'purchasing', note: 'Purchase orders: create and approve need purchasing.create / purchasing.approve, receiving a delivery needs purchasing.receive (checked on the page)' },
+  { pattern: '/stores/:id/price-overrides', access: need('pricing.view'), module: 'pricing', note: 'History of price changes; approving needs pricing.approve (checked on the page)' },
+  { pattern: '/stores/:id/stock', access: need('stock.view'), module: 'stockControl', note: 'Stock adjustments, counts and transfers; each action needs its own stock.* permission (checked on the page)' },
   { pattern: '/stores/:id/reports', access: need('reports.view'), module: 'reports', note: 'Sales dashboard and the sales, product and cashier reports. Profit and margins need reports.profit on top' },
 
   { pattern: '/users', access: need('users.view') },

@@ -19,6 +19,7 @@ import { useStore } from '@/context/StoreContext';
 import { BillFormatSettings } from '@/components/stores/BillFormatSettings';
 import { SectionFooter } from '@/components/stores/SectionFooter';
 import { ApproverPicker } from '@/components/stores/ApproverPicker';
+import { HolidayHours } from '@/components/stores/HolidayHours';
 import { useCanManage } from '@/hooks/useCanManage';
 import { readShiftPolicy, type ShiftPolicy } from '@/lib/api/shiftSchedule';
 import { usePermissions } from '@/context/PermissionsContext';
@@ -618,6 +619,8 @@ export default function StoreSettingsPage({ params }: { params: Promise<{ id: st
             {errors.hours && <p role="alert" className="text-sm text-error-500">{errors.hours}</p>}
           </div>
         </Section>
+
+        <HolidayHours storeId={id} readOnly={readOnly} />
 
         <Section title="Sales & payments" description="Payment methods, fulfilment options, tax and receipts" dirty={keysDirty(SALES) || taxDirty} saving={saving === 'Sales & payments'} readOnly={readOnly}
           onReset={() => { resetKeys(SALES); setTaxRateId(store.defaultTaxRateId ?? ''); }}

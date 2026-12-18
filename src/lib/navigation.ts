@@ -4,7 +4,7 @@
  */
 import {
   LayoutDashboard, Users, UserRound, Shield, Settings, Store, Receipt, Package, FolderTree, Truck,
-  ShoppingCart, TrendingUp, BarChart3, Tags, Wallet, Clock, UserCog,
+  ShoppingCart, TrendingUp, BarChart3, Tags, Wallet, Clock, UserCog, ClipboardList, Percent, BookOpen, TicketPercent,
 } from 'lucide-react';
 import type { NavItem } from '@/types';
 
@@ -19,6 +19,8 @@ export const catalogNavItems: NavItem[] = [
   { label: 'Categories', href: '/categories', icon: FolderTree },
   { label: 'Suppliers', href: '/suppliers', icon: Truck },
   { label: 'Tax Rates', href: '/tax-rates', icon: Receipt },
+  { label: 'Promotions', href: '/promotions', icon: Percent },
+  { label: 'Price books', href: '/price-books', icon: BookOpen },
 ];
 
 export const administrationNavItems: NavItem[] = [
@@ -34,7 +36,9 @@ export const getStoreNavItems = (storeId: string): NavItem[] => [
   { label: 'Sales', href: `/stores/${storeId}/sales`, icon: TrendingUp },
   { label: 'Cash Drawer', href: `/stores/${storeId}/cash-drawer`, icon: Wallet },
   { label: 'Shifts', href: `/stores/${storeId}/shifts`, icon: Clock },
+  { label: 'Stock control', href: `/stores/${storeId}/stock`, icon: ClipboardList },
   { label: 'Purchases', href: `/stores/${storeId}/purchases`, icon: ShoppingCart },
+  { label: 'Price changes', href: `/stores/${storeId}/price-overrides`, icon: TicketPercent },
   { label: 'Staff', href: `/stores/${storeId}/staff`, icon: UserCog },
   { label: 'Customers', href: `/stores/${storeId}/customers`, icon: Users },
   { label: 'Reports', href: `/stores/${storeId}/reports`, icon: BarChart3 },
